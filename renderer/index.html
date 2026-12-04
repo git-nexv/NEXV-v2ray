@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXV Ray</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="drag sidebar-top"></div>
+    <div class="brand">
+      <img src="../assets/icon.png" alt="" class="brand-icon">
+      <div><b>NEXV Ray</b><small id="brandStatus">Not connected</small></div>
+    </div>
+    <nav id="nav">
+      <button data-page="home" class="active"><span data-icon="home"></span>Home</button>
+      <button data-page="servers"><span data-icon="servers"></span>Servers<em id="navCount"></em></button>
+      <button data-page="routing"><span data-icon="routing"></span>Routing</button>
+      <button data-page="settings"><span data-icon="settings"></span>Settings</button>
+      <button data-page="logs"><span data-icon="logs"></span>Logs</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="mini-status" id="miniStatus"><i></i><span id="miniStatusText">Disconnected</span></div>
+      <small id="versionLabel"></small>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="toolbar drag">
+      <h1 id="pageTitle">Home</h1>
+      <div class="toolbar-actions no-drag" id="toolbarActions"></div>
+    </header>
+
+    <section class="page active" id="page-home">
+      <div class="home">
+        <button class="power" id="power" aria-label="Connect">
+          <span class="power-ring"></span>
+          <span class="power-core"><span data-icon="power"></span></span>
+        </button>
+        <div class="home-status">
+          <h2 id="homeTitle">Not Connected</h2>
+          <p id="homeSub">Choose a server and tap to connect</p>
+        </div>
+
+        <button class="server-card card" id="serverCard">
+          <span class="proto" id="cardProto">—</span>
+          <span class="server-card-text"><b id="cardName">No server selected</b><small id="cardMeta">Add a server to get started</small></span>
+          <span class="latency" id="cardLatency"></span>
+          <span data-icon="chevron" class="chev"></span>
+        </button>
+
+        <div class="controls">
+          <div class="control-row"><label>Mode</label>
+            <div class="segmented" id="modeSeg">
+              <button data-value="proxy">System Proxy</button><button data-value="tun">TUN</button><button data-value="manual">Manual</button>
+            </div>
+          </div>
+          <div class="control-row"><label>Routing</label>
+            <div class="segmented" id="routingSeg">
+              <button data-value="global">Global</button><button data-value="smart">Bypass Iran</button><button data-value="direct">Direct</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat card"><small><span data-icon="up"></span>Upload</small><b id="upRate">0 B/s</b><em id="upTotal">0 B</em></div>
+          <div class="stat card"><small><span data-icon="down"></span>Download</small><b id="downRate">0 B/s</b><em id="downTotal">0 B</em></div>
+          <div class="stat card"><small><span data-icon="clock"></span>Duration</small><b id="duration">00:00:00</b><em id="modeLabel">—</em></div>
+          <button class="stat card clickable" id="delayTile"><small><span data-icon="bolt"></span>Latency</small><b id="delay">—</b><em>Tap to test</em></button>
+        </div>
+        <div class="endpoints" id="endpoints"></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-servers">
+      <div class="search-wrap"><span data-icon="search"></span><input id="search" placeholder="Search servers" spellcheck="false"></div>
+      <div id="serverGroups"></div>
+      <div class="empty" id="serversEmpty">
+        <div class="empty-icon"><span data-icon="servers"></span></div>
+        <h3>No servers yet</h3>
+        <p>Copy a VLESS, VMess, Trojan or Shadowsocks link, or a subscription URL, then import it.</p>
+        <div class="empty-actions">
+          <button class="btn primary" data-action="clipboard">Import from Clipboard</button>
+          <button class="btn" data-action="paste">Add Manually…</button>
+        </div>
+        <small>Tip: press Ctrl+V anywhere to import from the clipboard.</small>
+      </div>
+    </section>
+
+    <section class="page" id="page-routing"><div id="routingBody" class="form"></div></section>
+    <section class="page" id="page-settings"><div id="settingsBody" class="form"></div></section>
+    <section class="page" id="page-logs"><div class="logs" id="logs"></div></section>
+  </main>
+</div>
+
+<div class="menu" id="menu" hidden></div>
+<div class="modal-backdrop" id="modal" hidden>
+  <form class="modal" id="modalForm">
+    <h3 id="modalTitle"></h3>
+    <p id="modalText"></p>
+    <div id="modalField"></div>
+    <div class="modal-error" id="modalError"></div>
+    <div class="modal-actions"><button type="button" class="btn" id="modalCancel">Cancel</button><button type="submit" class="btn primary" id="modalOk">OK</button></div>
+  </form>
+</div>
+<div class="toasts" id="toasts"></div>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

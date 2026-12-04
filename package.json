@@ -1,0 +1,75 @@
+{
+  "name": "nexv-ray-client",
+  "version": "3.0.0",
+  "description": "NEXV Ray — a V2Ray/Xray client for Windows with system proxy and TUN modes",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "build": "npm run prepare-bins && electron-builder --win nsis",
+    "prepare-bins": "node scripts/prepare-bins.js"
+  },
+  "author": "NEXV",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "build": {
+    "appId": "ir.nexv.rayclient",
+    "productName": "NEXV Ray",
+    "artifactName": "NEXV-Ray-Setup-${version}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "extraResources": [
+      {
+        "from": "assets/bin",
+        "to": "bin",
+        "filter": [
+          "xray.exe",
+          "geoip.dat",
+          "geosite.dat",
+          "tun2socks.exe",
+          "wintun.dll",
+          "nex-helper.exe",
+          "proxy-helper.ps1",
+          "LICENSE",
+          "LICENSE-Wintun"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "include": "build/installer.nsh",
+      "shortcutName": "NEXV Ray"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**/*",
+      "renderer/**/*",
+      "assets/icon.png",
+      "assets/tray-icon.png",
+      "package.json"
+    ],
+    "protocols": [
+      {
+        "name": "NEXV Ray link",
+        "schemes": [
+          "nexv"
+        ]
+      }
+    ]
+  }
+}

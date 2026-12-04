@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+Thumbs.db
+assets/bin/wxray.exe
+assets/bin/xray.exe
+assets/bin/tun2socks.exe
+assets/bin/geoip.dat
+run-streisand.bat
+assets/bin/geosite.dat
+assets/bin/wintun.dll
+assets/bin/nex-helper.exe

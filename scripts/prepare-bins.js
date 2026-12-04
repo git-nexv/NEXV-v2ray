@@ -35,9 +35,18 @@ async function fetchZip(url) {
   const zip = path.join(tmp, 'a.zip');
   await download(url, zip);
   const out = path.join(tmp, 'x');
-  const q = s => `'${s.replace(/'/g, "''")}'`;
-  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath ${q(zip)} -DestinationPath ${q(out)} -Force`], { stdio: 'inherit' });
+  fs.mkdirSync(out);
+  // Windows' bundled bsdtar extracts zip files; use its full path so Git's GNU tar on PATH is not picked up.
+  const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  execFileSync(tar, ['-xf', zip, '-C', out], { stdio: 'inherit' });
   return { dir: out, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
+}
+
+function listing(dir) {
+  const names = [];
+  const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) e.isDirectory() ? walk(path.join(d, e.name)) : names.push(path.relative(dir, path.join(d, e.name))); };
+  walk(dir);
+  return names.join(', ') || '(nothing)';
 }
 
 function find(dir, test) {
@@ -59,6 +68,7 @@ async function main() {
     for (const name of ['xray.exe', 'geoip.dat', 'geosite.dat', 'LICENSE']) {
       const src = find(z.dir, (_f, n) => n === name.toLowerCase());
       if (src) fs.copyFileSync(src, path.join(binDir, name));
+      else if (name !== 'LICENSE') throw Error(`${name} not found in the Xray archive. Extracted: ${listing(z.dir)}`);
     }
     z.cleanup();
   }

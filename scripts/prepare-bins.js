@@ -13,6 +13,8 @@ const XRAY = 'https://github.com/XTLS/Xray-core/releases/download/v25.6.8/Xray-w
 const TUN2SOCKS = 'https://github.com/xjasonlyu/tun2socks/releases/download/v2.5.2/tun2socks-windows-amd64.zip';
 const WINTUN = 'https://www.wintun.net/builds/wintun-0.14.1.zip';
 
+const ci = !!process.env.GITHUB_ACTIONS;
+const annotate = (level, msg) => { const text = String(msg).replace(/\r?\n/g, '%0A'); console.log(ci ? `::${level}::${text}` : `[prepare-bins] ${level}: ${msg}`); };
 const has = name => { const f = path.join(binDir, name); return fs.existsSync(f) && fs.statSync(f).size > 1024; };
 
 function download(uri, file, depth = 0) {
@@ -28,6 +30,7 @@ function download(uri, file, depth = 0) {
 }
 
 async function fetchZip(url) {
+  console.log(`[prepare-bins] downloading ${url}`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexv-bin-'));
   const zip = path.join(tmp, 'a.zip');
   await download(url, zip);
@@ -79,10 +82,14 @@ async function main() {
     const csc = path.join(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
     if (fs.existsSync(csc)) {
       console.log('[prepare-bins] Compiling nex-helper.exe');
-      execFileSync(csc, ['/nologo', '/optimize+', '/platform:x64', `/out:${path.join(binDir, 'nex-helper.exe')}`, path.join(__dirname, 'nex-helper.cs')], { stdio: 'inherit' });
-    } else console.warn('[prepare-bins] csc.exe not found; TUN mode will be unavailable.');
+      try {
+        execFileSync(csc, ['/nologo', '/optimize+', '/platform:x64', '/r:Microsoft.CSharp.dll', '/r:System.Core.dll', `/out:${path.join(binDir, 'nex-helper.exe')}`, path.join(__dirname, 'nex-helper.cs')], { encoding: 'utf8' });
+      } catch (e) {
+        annotate('warning', `nex-helper.exe did not compile; TUN mode will be unavailable.\n${(e.stdout || '') + (e.stderr || '') || e.message}`);
+      }
+    } else annotate('warning', 'csc.exe not found; TUN mode will be unavailable.');
   }
   for (const name of ['xray.exe', 'geoip.dat', 'geosite.dat']) if (!has(name)) throw Error(`${name} is missing after preparation.`);
 }
 
-main().catch(e => { console.error(e); process.exitCode = 1; });
+main().catch(e => { annotate('error', `prepare-bins: ${e.stack || e.message}`); process.exitCode = 1; });

@@ -28,7 +28,9 @@ npm start           # run in development
 npm run build       # Windows only: downloads Xray, tun2socks and Wintun, compiles nex-helper, builds the installer
 ```
 
-`npm run build` writes `dist/NEXV-Ray-Setup-3.0.0.exe`. Binaries already present in `assets/bin` are reused. The release workflow builds the installer on a Windows runner.
+`npm run build` writes `dist/NEXV-Ray-Setup-3.0.0.exe`. Binaries already present in `assets/bin` are reused. ## Releases
+
+The workflow in `docs/release-workflow.yml` builds the installer on a Windows runner and publishes it as the GitHub Release `v<version>` (from `package.json`). Copy it to `.github/workflows/release.yml` in the repository to enable it; every push to `main` then rebuilds and updates the release for the current version.
 
 ## Layout
 

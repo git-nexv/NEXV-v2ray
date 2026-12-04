@@ -2,6 +2,7 @@ name: Build and release NEXV Ray
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ['v*']
 permissions:
   contents: write
@@ -16,18 +17,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run prepare-bins
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - id: version
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: NEXV-Ray-Windows-Installer
           path: dist/NEXV-Ray-Setup-*.exe
           if-no-files-found: error
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: NEXV Ray ${{ github.ref_name }}
+          tag_name: v${{ steps.version.outputs.version }}
+          name: NEXV Ray ${{ steps.version.outputs.version }}
           body_path: RELEASE_NOTES.md
+          make_latest: true
           files: dist/NEXV-Ray-Setup-*.exe

@@ -11,6 +11,14 @@ let search = '';
 let delayMs = null;
 const pinging = new Set();
 let pingRenderTimer = null;
+const openGroups = new Set(JSON.parse(localStorage.getItem('openGroups') || '[]'));
+const groupKey = id => id || 'manual';
+function toggleGroup(id) {
+  const k = groupKey(id);
+  if (openGroups.has(k)) openGroups.delete(k); else openGroups.add(k);
+  localStorage.setItem('openGroups', JSON.stringify([...openGroups]));
+  renderServers();
+}
 
 const PROTO = { vless: 'VLESS', vmess: 'VMESS', trojan: 'TROJAN', ss: 'SS', custom: 'JSON' };
 const MODE_LABEL = { proxy: 'System Proxy', tun: 'TUN', manual: 'Manual' };
@@ -283,9 +291,12 @@ function renderServers() {
     const items = g.items.filter(match);
     if (q && !items.length) continue;
     const el = document.createElement('div');
-    el.className = 'group';
-    el.innerHTML = `<div class="group-head"><div class="group-title"><b>${esc(g.name)}<span>${g.items.length}</span></b>${g.sub ? usageHtml(g.sub) : ''}</div></div><div class="list card"></div>`;
+    const open = !!q || openGroups.has(groupKey(g.id));
+    el.className = `group${open ? ' open' : ''}`;
+    el.innerHTML = `<div class="group-head"><button class="group-toggle" title="${open ? 'Collapse' : 'Expand'}">${icon('chevron')}</button><div class="group-title"><b>${esc(g.name)}<span>${g.items.length}</span></b>${g.sub ? usageHtml(g.sub) : ''}</div></div><div class="list card"></div>`;
     const head = el.querySelector('.group-head');
+    head.querySelector('.group-toggle').onclick = () => toggleGroup(g.id);
+    head.querySelector('.group-title').onclick = () => toggleGroup(g.id);
     const headBtn = (ic, title, run) => { const b = document.createElement('button'); b.className = 'icon-btn'; b.title = title; b.innerHTML = icon(ic); b.onclick = () => run(b); head.append(b); return b; };
     headBtn('speed', 'Test latency', () => pingAll(g.items.map(p => p.id)));
     if (g.sub) {
@@ -384,18 +395,35 @@ function bindForm(root) {
 }
 
 let coreVersion = '';
+function hotspotDetails(hs) {
+  if (!S.settings.hotspot || !hs || hs.state !== 'On') return '';
+  const rows = [['Network name', hs.ssid], ['Password', hs.pass], ['Devices', String(hs.clients ?? 0)]];
+  const connected = S.status.state === 'connected';
+  let note = 'Not connected: devices use your normal internet.';
+  if (connected && S.status.mode === 'tun') note = 'Devices on the hotspot go through the VPN automatically.';
+  else if (connected) {
+    rows.push(['Proxy for devices', `${hs.ip}:${S.settings.httpPort} (HTTP) · ${hs.ip}:${S.settings.socksPort} (SOCKS5)`]);
+    note = 'In System Proxy / Manual mode, set the proxy above on each device, or switch to TUN to share the VPN with no setup.';
+  }
+  return `<div class="hotspot-info">${rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}<span></span><small>${esc(note)}</small></div>`;
+}
 function renderSettings() {
   const root = $('#settingsBody');
   if (root.contains(document.activeElement) && document.activeElement.matches('input[type=text],input[type=number]')) return;
-  const tun = S.settings.mode === 'tun';
+  const hs = S.hotspot;
   root.innerHTML = `
     <h4>Connection</h4>
     <div class="group-card card">
       ${selectField('mode', 'Connection mode', 'How Windows traffic reaches the tunnel', [['proxy', 'System Proxy'], ['tun', 'TUN — whole device'], ['manual', 'Manual — local proxy only']])}
-      ${switchField('killSwitch', 'Kill switch', 'Block internet if the tunnel drops (TUN mode only)', { disabled: !tun })}
+      ${switchField('killSwitch', 'Kill switch', 'Only NEXV Ray may reach the internet; if the tunnel drops, everything is blocked. Works in every mode and asks for administrator permission.')}
       ${switchField('connectOnLaunch', 'Connect on launch', 'Connect to the selected server when the app opens')}
     </div>
     <p class="hint">System Proxy covers browsers and most apps. TUN routes every app, including games and terminals, and asks for administrator permission.</p>
+    <h4>Hotspot</h4>
+    <div class="group-card card">
+      ${switchField('hotspot', 'Share this PC’s internet', hs && /ing$/.test(hs.state) ? `${hs.state}…` : 'Turns on Windows Mobile Hotspot. While NEXV Ray is connected, the hotspot is shared through the VPN.', { disabled: hs && /ing$/.test(hs.state) })}
+      ${hotspotDetails(hs)}
+    </div>
     <h4>Local Proxy</h4>
     <div class="group-card card">
       ${numberField('socksPort', 'SOCKS5 port')}
@@ -529,6 +557,17 @@ document.addEventListener('keydown', e => {
   if (!typing && e.ctrlKey && /^[1-5]$/.test(e.key)) go(['home', 'servers', 'routing', 'settings', 'logs'][Number(e.key) - 1]);
 });
 
-if (params.get('mica') === '1') document.documentElement.classList.add('mica');
+if (params.get('rounded') === '1') document.documentElement.classList.add('rounded');
+function setMaximized(max) {
+  document.documentElement.classList.toggle('maximized', !!max);
+  const b = $('#winMax');
+  b.title = max ? 'Restore' : 'Maximize';
+  b.innerHTML = icon(max ? 'winRestore' : 'winMax');
+}
+$('#winMin').onclick = () => api.minimize();
+$('#winMax').onclick = async () => setMaximized(await api.maximize());
+$('#winClose').onclick = () => api.close();
+$('.toolbar').ondblclick = e => { if (!e.target.closest('.no-drag')) $('#winMax').click(); };
+api.onMaximized(setMaximized);
 fillIcons();
 api.getState().then(state => { S = state; renderAll(); go('home'); }).catch(e => toast(e.message));

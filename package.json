@@ -1,6 +1,6 @@
 {
   "name": "nexv-ray-client",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "NEXV Ray — a V2Ray/Xray client for Windows with system proxy and TUN modes",
   "main": "main.js",
   "scripts": {
@@ -34,6 +34,7 @@
           "wintun.dll",
           "nex-helper.exe",
           "proxy-helper.ps1",
+          "nexv-hotspot.ps1",
           "LICENSE",
           "LICENSE-Wintun"
         ]

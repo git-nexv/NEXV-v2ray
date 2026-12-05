@@ -21,6 +21,17 @@ namespace NexHelper {
         const string KS_GROUP = "nex v2ray KillSwitch";
 
         static Process tunProc = null;
+        static readonly StringBuilder tunErr = new StringBuilder();
+        static string JsonEsc(string v) {
+            if (v == null) return "";
+            var sb = new StringBuilder();
+            foreach (char c in v) {
+                if (c == '"' || c == '\\') sb.Append('\\').Append(c);
+                else if (c < ' ') sb.Append(' ');
+                else sb.Append(c);
+            }
+            return sb.ToString();
+        }
         static readonly List<string> activeBypassRoutes = new List<string>();
         static int activeTunIfIndex = -1;
         static string activeCtrlPath = null;
@@ -46,6 +57,7 @@ namespace NexHelper {
                     Console.WriteLine(BuildKillSwitchV4RemoteRanges(ipArg.Split(',')));
                     return 0;
                 } else if (mode == "disarm-ks") {
+                    if (args.Length > 1) ksBackupPath = Path.Combine(args[1], "killswitch-backup.txt");
                     DisarmKillSwitch();
                     Console.WriteLine("OK");
                     return 0;
@@ -147,38 +159,57 @@ namespace NexHelper {
             try { policy.Rules.Remove(name); } catch {}
         }
 
-        static void ArmKillSwitch(IEnumerable<string> bypassIps, bool enabled) {
+        const string KS_ALLOW_XRAY = "nex v2ray KillSwitch Allow Xray";
+        const string KS_ALLOW_TUN = "nex v2ray KillSwitch Allow TUN";
+        const string KS_ALLOW_LAN = "nex v2ray KillSwitch Allow LAN";
+        static string ksBackupPath = null;
+
+        static string KsBackupFile() {
+            if (ksBackupPath != null) return ksBackupPath;
+            string dir = !string.IsNullOrEmpty(activeCtrlPath) ? Path.GetDirectoryName(activeCtrlPath) : Path.GetTempPath();
+            return Path.Combine(dir, "killswitch-backup.txt");
+        }
+
+        static int GetOutbound(object policy, int prof) {
+            return Convert.ToInt32(policy.GetType().InvokeMember("DefaultOutboundAction", System.Reflection.BindingFlags.GetProperty, null, policy, new object[] { prof }));
+        }
+        static void SetOutbound(object policy, int prof, int action) {
+            policy.GetType().InvokeMember("DefaultOutboundAction", System.Reflection.BindingFlags.SetProperty, null, policy, new object[] { prof, action });
+        }
+
+        static void AddAllowRule(dynamic policy, Type ruleType, string name, string program, string localAddr, string remoteAddr) {
+            RemoveRule(policy, name);
+            dynamic r = Activator.CreateInstance(ruleType);
+            r.Name = name;
+            r.Grouping = KS_GROUP;
+            r.Direction = 2; // out
+            r.Action = 1;    // allow
+            r.Profiles = 0x7FFFFFFF;
+            if (program != null) r.ApplicationName = program;
+            if (localAddr != null) r.LocalAddresses = localAddr;
+            if (remoteAddr != null) r.RemoteAddresses = remoteAddr;
+            r.Enabled = true;
+            policy.Rules.Add(r);
+        }
+
+        // Strict kill switch: outbound is blocked by default; only Xray, the TUN adapter and the local network may connect.
+        // If Xray stops for any reason, nothing else can reach the internet until the user disconnects.
+        static void ArmKillSwitch(string xrayPath) {
             dynamic policy = GetFwPolicy();
             RemoveRule(policy, KS_RULE_V4);
             RemoveRule(policy, KS_RULE_V6);
-
+            string backup = KsBackupFile();
+            if (!File.Exists(backup)) {
+                var sb = new StringBuilder();
+                foreach (int prof in new[] { 1, 2, 4 }) sb.Append(prof).Append('=').Append(GetOutbound(policy, prof)).Append('\n');
+                File.WriteAllText(backup, sb.ToString());
+            }
             Type ruleType = Type.GetTypeFromProgID("HNetCfg.FWRule");
-
-            // Rule 1: Block ALL outbound public IPv4 (except bypassIps) from any non-NexVTun local IP
-            dynamic r4 = Activator.CreateInstance(ruleType);
-            r4.Name = KS_RULE_V4;
-            r4.Grouping = KS_GROUP;
-            r4.Direction = 2; // NET_FW_RULE_DIR_OUT
-            r4.Action = 0;    // NET_FW_ACTION_BLOCK
-            r4.Profiles = 0x7FFFFFFF; // ALL
-            r4.LocalAddresses = "1.0.0.0-172.17.255.255,172.18.0.4-223.255.255.255";
-            r4.RemoteAddresses = BuildKillSwitchV4RemoteRanges(bypassIps);
-            r4.Enabled = enabled;
-            policy.Rules.Add(r4);
-
-            // Rule 2: Block ALL public IPv6 (2000::/3) outside NexVTun (which uses ULA fd00:18::1)
-            dynamic r6 = Activator.CreateInstance(ruleType);
-            r6.Name = KS_RULE_V6;
-            r6.Grouping = KS_GROUP;
-            r6.Direction = 2;
-            r6.Action = 0;
-            r6.Profiles = 0x7FFFFFFF;
-            r6.LocalAddresses = "2000::/3";
-            r6.RemoteAddresses = "2000::/3";
-            r6.Enabled = enabled;
-            policy.Rules.Add(r6);
-
-            if (enabled) killSwitchArmed = true;
+            if (!string.IsNullOrEmpty(xrayPath)) AddAllowRule(policy, ruleType, KS_ALLOW_XRAY, xrayPath, null, null);
+            AddAllowRule(policy, ruleType, KS_ALLOW_TUN, null, "172.18.0.1,fd00:18::1", null);
+            AddAllowRule(policy, ruleType, KS_ALLOW_LAN, null, null, "LocalSubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,224.0.0.0-255.255.255.255,fe80::/10,ff00::/8");
+            foreach (int prof in new[] { 1, 2, 4 }) SetOutbound(policy, prof, 0); // block
+            killSwitchArmed = true;
         }
 
         static void DisarmKillSwitch() {
@@ -186,13 +217,45 @@ namespace NexHelper {
                 dynamic policy = GetFwPolicy();
                 RemoveRule(policy, KS_RULE_V4);
                 RemoveRule(policy, KS_RULE_V6);
+                string backup = KsBackupFile();
+                if (File.Exists(backup) || killSwitchArmed) {
+                    var restore = new Dictionary<int, int> { { 1, 1 }, { 2, 1 }, { 4, 1 } };
+                    try {
+                        foreach (string line in File.ReadAllLines(backup)) {
+                            var kv = line.Split('=');
+                            if (kv.Length == 2) restore[int.Parse(kv[0])] = int.Parse(kv[1]);
+                        }
+                    } catch {}
+                    foreach (var kv in restore) SetOutbound(policy, kv.Key, kv.Value);
+                    try { File.Delete(backup); } catch {}
+                }
+                RemoveRule(policy, KS_ALLOW_XRAY);
+                RemoveRule(policy, KS_ALLOW_TUN);
+                RemoveRule(policy, KS_ALLOW_LAN);
             } catch {}
             killSwitchArmed = false;
         }
 
+        // Opens the local proxy ports to devices on the hotspot / LAN.
+        static void SetLanFirewall(bool open, int socksPort, int httpPort) {
+            dynamic policy = GetFwPolicy();
+            RemoveRule(policy, "nex v2ray Proxy");
+            if (!open) return;
+            Type ruleType = Type.GetTypeFromProgID("HNetCfg.FWRule");
+            dynamic r = Activator.CreateInstance(ruleType);
+            r.Name = "nex v2ray Proxy";
+            r.Grouping = KS_GROUP;
+            r.Direction = 1; // in
+            r.Action = 1;
+            r.Protocol = 6;  // TCP
+            r.LocalPorts = socksPort + "," + httpPort;
+            r.Profiles = 0x7FFFFFFF;
+            r.Enabled = true;
+            policy.Rules.Add(r);
+        }
+
         static void TestFirewallRule() {
-            ArmKillSwitch(new[] { "1.2.3.4" }, false);
-            DisarmKillSwitch();
+            GetFwPolicy();
         }
 
         static void RunCmd(string fileName, string arguments) {
@@ -265,19 +328,29 @@ namespace NexHelper {
 
             var psi = new ProcessStartInfo {
                 FileName = tunExe,
-                Arguments = "-d tun://NexVTun -p socks5://127.0.0.1:" + socksPort + " --mtu 1500 --tcp-auto-tuning --udp-timeout 120s --loglevel silent",
+                Arguments = "-device tun://NexVTun -proxy socks5://127.0.0.1:" + socksPort + " -mtu 1500 -tcp-auto-tuning -udp-timeout 120s -loglevel error",
                 WorkingDirectory = binDir,
                 CreateNoWindow = true,
-                UseShellExecute = false
+                UseShellExecute = false,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
             };
+            tunErr.Length = 0;
             tunProc = Process.Start(psi);
+            tunProc.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (tunErr) { if (tunErr.Length < 2000) tunErr.Append(e.Data).Append(' '); } };
+            tunProc.OutputDataReceived += (s, e) => { if (e.Data != null) lock (tunErr) { if (tunErr.Length < 2000) tunErr.Append(e.Data).Append(' '); } };
+            tunProc.BeginErrorReadLine();
+            tunProc.BeginOutputReadLine();
 
             int tunIdx = -1;
-            for (int i = 0; i < 80; i++) {
+            for (int i = 0; i < 200; i++) {
                 if (tunProc.HasExited) {
                     int ec = tunProc.ExitCode;
+                    Thread.Sleep(100);
+                    string detail;
+                    lock (tunErr) { detail = tunErr.ToString().Trim(); }
                     StopTun();
-                    return "{\"ok\":false,\"error\":\"tun2socks exited (" + ec + ")\"}";
+                    return "{\"ok\":false,\"error\":\"tun2socks exited (" + ec + ") " + JsonEsc(detail) + "\"}";
                 }
                 tunIdx = FindNexVTunIndex();
                 if (tunIdx > 0) break;
@@ -389,9 +462,21 @@ namespace NexHelper {
                                             }
                                             resp = "{\"ok\":true}";
                                         } else if (cmd == "arm-killswitch") {
-                                            var ips = GetJsonStringArray(line, "bypassIps");
-                                            ArmKillSwitch(ips, true);
-                                            resp = "{\"ok\":true}";
+                                            try {
+                                                string xp = GetJsonString(line, "xray");
+                                                ArmKillSwitch(xp == null ? null : Regex.Unescape(xp));
+                                                resp = "{\"ok\":true}";
+                                            } catch (Exception ex) {
+                                                DisarmKillSwitch();
+                                                resp = "{\"ok\":false,\"error\":\"" + JsonEsc(ex.Message) + "\"}";
+                                            }
+                                        } else if (cmd == "lan-firewall") {
+                                            try {
+                                                SetLanFirewall(GetJsonString(line, "open") == "1", GetJsonInt(line, "socksPort", 10808), GetJsonInt(line, "httpPort", 10809));
+                                                resp = "{\"ok\":true}";
+                                            } catch (Exception ex) {
+                                                resp = "{\"ok\":false,\"error\":\"" + JsonEsc(ex.Message) + "\"}";
+                                            }
                                         } else if (cmd == "disarm-killswitch") {
                                             DisarmKillSwitch();
                                             resp = "{\"ok\":true}";

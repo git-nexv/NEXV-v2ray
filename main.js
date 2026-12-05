@@ -10,12 +10,12 @@ const { spawn, execFile } = require('child_process');
 
 const { Store, newId } = require('./lib/store');
 const { parseMany, parseUserInfo } = require('./lib/parser');
-const { buildConfig } = require('./lib/xray-config');
+const { buildConfig, buildTestConfig } = require('./lib/xray-config');
 const { WindowsSystem } = require('./lib/windows');
 
 const APP_NAME = 'NEXV Ray';
 const SUB_USER_AGENT = 'v2rayN/7.0';
-const RECONNECT_KEYS = ['mode', 'routing', 'socksPort', 'httpPort', 'allowLan', 'blockAds', 'killSwitch', 'dns', 'rules', 'logLevel'];
+const RECONNECT_KEYS = ['mode', 'routing', 'socksPort', 'httpPort', 'allowLan', 'blockAds', 'killSwitch', 'dns', 'rules', 'logLevel', 'hotspot'];
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
@@ -27,6 +27,8 @@ let sys;
 let core = null;
 let quitting = false;
 let statsTimer = null;
+let activeRoute = null;   // physical default route while TUN is on
+let hotspotInfo = null;
 const logs = [];
 const status = { state: 'disconnected', profileId: null, mode: null, since: null, error: '', socks: null, http: null };
 const traffic = { up: 0, down: 0, upRate: 0, downRate: 0 };
@@ -34,7 +36,6 @@ const traffic = { up: 0, down: 0, upRate: 0, downRate: 0 };
 const binDir = () => app.isPackaged ? path.join(process.resourcesPath, 'bin') : path.join(__dirname, 'assets', 'bin');
 const xrayPath = () => path.join(binDir(), process.platform === 'win32' ? 'xray.exe' : 'xray');
 const asset = name => path.join(__dirname, 'assets', name);
-const supportsMica = () => process.platform === 'win32' && Number(os.release().split('.')[2] || 0) >= 22621;
 const send = (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); };
 
 // ---------------------------------------------------------------- logging
@@ -47,27 +48,24 @@ function log(line, level = 'info') {
 }
 
 // ---------------------------------------------------------------- window & tray
-function titleBarColors() {
-  const dark = nativeTheme.shouldUseDarkColors;
-  const color = supportsMica() ? '#00000000' : (dark ? '#1c1c1e' : '#f7f7f8');
-  return { color, symbolColor: dark ? '#e8e8ea' : '#1d1d1f', height: 44 };
-}
-
 function createWindow() {
-  const mica = supportsMica();
+  const rounded = process.platform === 'win32';
   win = new BrowserWindow({
     width: 1020, height: 680, minWidth: 820, minHeight: 560,
     title: APP_NAME,
     icon: asset('icon.png'),
     show: false,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: titleBarColors(),
-    backgroundColor: mica ? '#00000000' : (nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f7f7f8'),
-    ...(mica ? { backgroundMaterial: 'mica' } : {}),
+    frame: false,
+    transparent: rounded,
+    resizable: true,
+    backgroundColor: rounded ? '#00000000' : (nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f7f7f8'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { mica: mica ? '1' : '0', platform: process.platform } });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { rounded: rounded ? '1' : '0', platform: process.platform } });
   win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
+  const sendMax = () => send('maximized', win.isMaximized());
+  win.on('maximize', sendMax);
+  win.on('unmaximize', sendMax);
   win.on('close', event => {
     if (quitting) return;
     if (store.settings.closeToTray && tray) { event.preventDefault(); win.hide(); return; }
@@ -131,6 +129,7 @@ function snapshot() {
     selectedId: store.data.selectedId,
     status: { ...status },
     traffic: { ...traffic },
+    hotspot: hotspotInfo,
     version: app.getVersion(),
     platform: process.platform
   };
@@ -179,7 +178,7 @@ async function connect(profileId = store.data.selectedId) {
   const profile = store.profiles.find(p => p.id === profileId);
   if (!profile) throw Error('Choose a server first.');
   if (!fs.existsSync(xrayPath())) throw Error('Xray-core is missing from this installation.');
-  if (status.state === 'connected' || status.state === 'connecting') await disconnect(true);
+  if (status.state === 'connected' || status.state === 'connecting') await disconnect(true, store.settings.killSwitch);
 
   const s = store.settings;
   const mode = s.mode;
@@ -190,7 +189,7 @@ async function connect(profileId = store.data.selectedId) {
       if (await portOpen(port)) throw Error(`Port ${port} is already used by another program. Change it in Settings.`);
     }
     const apiPort = await freePort();
-    const opts = { apiPort };
+    const opts = { apiPort, lan: !!s.hotspot };
     let bypassIps = [];
     let route = null;
     if (mode === 'tun') {
@@ -200,6 +199,7 @@ async function connect(profileId = store.data.selectedId) {
         opts.resolvedAddress = profile.protocol === 'custom' ? undefined : bypassIps[0];
       }
       Object.assign(opts, { tun: true, iface: route.alias });
+      activeRoute = route;
     }
 
     const configPath = path.join(app.getPath('userData'), 'active-config.json');
@@ -215,7 +215,7 @@ async function connect(profileId = store.data.selectedId) {
       log(`Xray exited with code ${code}`, code ? 'error' : 'info');
       if (core === child) {
         core = null;
-        cleanupAfterCore().finally(() => setStatus({ state: 'disconnected', since: null, error: code ? (exitReason || `Xray stopped unexpectedly (${code}).`) : '' }));
+        cleanupAfterCore(!!code).finally(() => setStatus({ state: 'disconnected', since: null, error: code ? `${exitReason || `Xray stopped unexpectedly (${code}).`}${store.data.state.killSwitch ? ' Kill switch is blocking the internet until you reconnect or press the button.' : ''}` : '' }));
       }
     });
 
@@ -230,9 +230,17 @@ async function connect(profileId = store.data.selectedId) {
       await sys.setSystemProxy(true, s.httpPort);
       store.data.state.systemProxySet = true;
     } else if (mode === 'tun') {
-      await sys.startTun({ socksPort: s.socksPort, bypassIps, route, killSwitch: s.killSwitch });
       store.data.state.tunActive = true;
+      store.save();
+      await sys.startTun({ socksPort: s.socksPort, bypassIps, route });
     }
+    if (s.killSwitch) {
+      store.data.state.killSwitch = true;
+      store.save();
+      await sys.armKillSwitch(xrayPath());
+      log('Kill switch on: only NEXV Ray can reach the internet');
+    }
+    if (s.hotspot) await sys.lanFirewall(true, s.socksPort, s.httpPort).catch(e => log(`Hotspot firewall: ${e.message}`, 'error'));
     store.save();
     startStats(apiPort);
     setStatus({ state: 'connected', since: Date.now(), socks: `127.0.0.1:${s.socksPort}`, http: `127.0.0.1:${s.httpPort}` });
@@ -247,7 +255,7 @@ async function connect(profileId = store.data.selectedId) {
   }
 }
 
-async function cleanupAfterCore() {
+async function cleanupAfterCore(keepKillSwitch = false) {
   if (store.data.state.systemProxySet) {
     try { await sys.setSystemProxy(false, store.settings.httpPort); } catch (e) { log(`Could not reset system proxy: ${e.message}`, 'error'); }
     store.data.state.systemProxySet = false;
@@ -256,19 +264,26 @@ async function cleanupAfterCore() {
     await sys.stopTun();
     store.data.state.tunActive = false;
   }
+  activeRoute = null;
+  if (store.data.state.killSwitch && !keepKillSwitch) {
+    if (sys.ctrl) await sys.disarmKillSwitch();
+    else await sys.recoverKillSwitch().catch(e => log(`Could not reset the kill switch: ${e.message}`, 'error'));
+    store.data.state.killSwitch = false;
+  }
   store.save();
 }
 
-async function disconnect(silent) {
+async function disconnect(silent, keepKillSwitch = false) {
   if (!silent) setStatus({ state: 'disconnecting' });
   await stopCore();
-  await cleanupAfterCore();
+  await cleanupAfterCore(keepKillSwitch);
   setStatus({ state: 'disconnected', since: null, error: '' });
   if (!silent) log('Disconnected');
 }
 
 async function toggle() {
   if (status.state === 'connected') return disconnect();
+  if (store.data.state.killSwitch) { await cleanupAfterCore(); setStatus({ error: '' }); }
   return connect();
 }
 
@@ -310,18 +325,70 @@ function tcpPing(host, port, timeout = 3000) {
   });
 }
 
+function httpViaProxy(port, target, timeout) {
+  return new Promise(resolve => {
+    const start = Date.now();
+    const req = http.request({ host: '127.0.0.1', port, method: 'GET', path: target.href, headers: { Host: target.host, Connection: 'close' }, timeout }, res => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode < 500 ? Date.now() - start : -1));
+    });
+    req.on('timeout', () => { req.destroy(); resolve(-1); });
+    req.on('error', () => resolve(-1));
+    req.end();
+  });
+}
+
+// Real delay: every server gets its own port on a temporary Xray, and we time an HTTP request through it.
+async function realPingBatch(list) {
+  const target = new URL(store.settings.pingUrl.replace(/^https:/, 'http:'));
+  const items = [];
+  for (const profile of list) {
+    let resolvedAddress;
+    if (activeRoute && profile.address && profile.protocol !== 'custom') resolvedAddress = (await resolveIPv4(profile.address).catch(() => []))[0];
+    items.push({ profile, port: await freePort(), resolvedAddress });
+  }
+  const configPath = path.join(app.getPath('temp'), `nexv-ping-${process.pid}-${Date.now()}.json`);
+  fs.writeFileSync(configPath, JSON.stringify(buildTestConfig(items, { iface: activeRoute?.alias })));
+  const child = spawn(xrayPath(), ['run', '-c', configPath], { cwd: binDir(), windowsHide: true, env: { ...process.env, XRAY_LOCATION_ASSET: binDir() } });
+  let exited = false;
+  child.on('error', () => { exited = true; });
+  child.on('exit', () => { exited = true; });
+  child.stdout.resume(); child.stderr.resume();
+  try {
+    let up = false;
+    for (let i = 0; i < 40 && !up && !exited; i++) { up = await portOpen(items[items.length - 1].port, 200); if (!up) await new Promise(r => setTimeout(r, 100)); }
+    // A single broken server makes Xray refuse the whole config: split the batch until it is isolated.
+    if (!up && list.length > 1) {
+      try { child.kill(); } catch { /* gone */ }
+      const half = Math.ceil(list.length / 2);
+      await realPingBatch(list.slice(0, half));
+      await realPingBatch(list.slice(half));
+      return;
+    }
+    await Promise.all(items.map(async ({ profile, port }) => {
+      let ms = -1;
+      if (up) {
+        const first = await httpViaProxy(port, target, 6000);
+        // The second request reuses the warmed path, like the Latency tile on Home.
+        if (first > 0) { const second = await httpViaProxy(port, target, 6000); ms = second > 0 ? Math.min(first, second) : first; }
+      }
+      profile.ping = ms;
+      send('ping', { id: profile.id, ms });
+    }));
+  } finally {
+    try { child.kill(); } catch { /* gone */ }
+    try { fs.unlinkSync(configPath); } catch { /* gone */ }
+  }
+}
+
 async function pingProfiles(ids) {
   const list = store.profiles.filter(p => !ids || ids.includes(p.id));
-  const queue = [...list];
-  const worker = async () => {
-    for (let p = queue.shift(); p; p = queue.shift()) {
-      send('ping', { id: p.id, ms: null });
-      const ms = p.address && p.port ? await tcpPing(p.address, p.port) : -1;
-      p.ping = ms;
-      send('ping', { id: p.id, ms });
-    }
-  };
-  await Promise.all(Array.from({ length: 8 }, worker));
+  list.forEach(p => send('ping', { id: p.id, ms: null }));
+  if (!fs.existsSync(xrayPath())) {
+    for (const p of list) { p.ping = p.address && p.port ? await tcpPing(p.address, p.port) : -1; send('ping', { id: p.id, ms: p.ping }); }
+  } else {
+    for (let i = 0; i < list.length; i += 40) await realPingBatch(list.slice(i, i + 40));
+  }
   store.save();
   return list.map(p => ({ id: p.id, ms: p.ping }));
 }
@@ -427,7 +494,29 @@ async function selectProfile(id, reconnect) {
   if (reconnect && changed && status.state === 'connected') await connect(id).catch(e => send('toast', e.message));
 }
 
+async function setHotspot(on) {
+  hotspotInfo = { state: on ? 'Starting' : 'Stopping' };
+  broadcast();
+  try {
+    hotspotInfo = await sys.hotspot(on ? 'start' : 'stop');
+    if (on) log(`Hotspot on: ${hotspotInfo.ssid}`);
+    if (!on) await sys.lanFirewall(false).catch(() => {});
+  } catch (e) {
+    hotspotInfo = null;
+    if (on) store.settings.hotspot = false;
+    broadcast();
+    throw e;
+  }
+  broadcast();
+}
+
 async function updateSettings(patch) {
+  if ('hotspot' in patch && !!patch.hotspot !== !!store.settings.hotspot) {
+    store.settings.hotspot = !!patch.hotspot;
+    await setHotspot(!!patch.hotspot);
+    delete patch.hotspot;
+    if (status.state === 'connected') await connect().catch(e => send('toast', e.message));
+  }
   const before = JSON.stringify(RECONNECT_KEYS.map(k => store.settings[k]));
   Object.assign(store.settings, patch);
   if ('launchAtLogin' in patch && app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!patch.launchAtLogin, args: ['--hidden'] });
@@ -440,7 +529,6 @@ async function updateSettings(patch) {
 
 function applyTheme() {
   nativeTheme.themeSource = store.settings.theme || 'system';
-  if (win && process.platform === 'win32') { try { win.setTitleBarOverlay(titleBarColors()); } catch { /* not supported */ } }
 }
 
 function handleDeepLink(argv) {
@@ -502,6 +590,9 @@ const handlers = {
   'settings:update': (_e, patch) => updateSettings(patch),
   'app:openExternal': (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); },
   'app:openData': () => shell.openPath(app.getPath('userData')),
+  'win:minimize': () => win?.minimize(),
+  'win:maximize': () => { if (!win) return false; if (win.isMaximized()) win.unmaximize(); else win.maximize(); return win.isMaximized(); },
+  'win:close': () => win?.close(),
   'app:copy': (_e, text) => clipboard.writeText(String(text)),
   'app:coreVersion': () => new Promise(resolve => {
     if (!fs.existsSync(xrayPath())) return resolve('not installed');
@@ -525,11 +616,12 @@ app.whenReady().then(async () => {
   if (process.defaultApp) app.setAsDefaultProtocolClient('nexv', process.execPath, [path.resolve(process.argv[1] || '.')]);
   else app.setAsDefaultProtocolClient('nexv');
   store = new Store(app.getPath('userData'));
+  store.settings.hotspot = false;
   sys = new WindowsSystem(binDir(), app.getPath('userData'));
   applyTheme();
   nativeTheme.on('updated', () => { applyTheme(); send('theme', nativeTheme.shouldUseDarkColors); });
   // Recover from a crash that left Windows pointing at our proxy.
-  if (store.data.state.systemProxySet || store.data.state.tunActive) await cleanupAfterCore();
+  if (store.data.state.systemProxySet || store.data.state.tunActive || store.data.state.killSwitch) await cleanupAfterCore();
   createWindow();
   createTray();
   handleDeepLink(process.argv);
@@ -543,9 +635,9 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', event => {
   quitting = true;
-  if (core || store?.data.state.systemProxySet || store?.data.state.tunActive || sys?.ctrl) {
+  if (core || store?.data.state.systemProxySet || store?.data.state.tunActive || store?.data.state.killSwitch || sys?.ctrl || hotspotInfo?.state === 'On') {
     event.preventDefault();
-    disconnect(true).catch(() => {}).finally(() => sys.quit().finally(() => { core = null; store.data.state = {}; store.save(); sys.ctrl = null; app.quit(); }));
+    disconnect(true).catch(() => {}).then(() => hotspotInfo?.state === 'On' && store.settings.hotspot ? sys.hotspot('stop').catch(() => {}) : null).finally(() => sys.quit().finally(() => { core = null; store.data.state = {}; store.save(); sys.ctrl = null; app.quit(); }));
   }
 });
 app.on('window-all-closed', () => { if (!tray) app.quit(); });

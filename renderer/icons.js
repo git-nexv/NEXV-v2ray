@@ -27,6 +27,11 @@ window.ICONS = {
   shield: '<path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6z"/>',
   arrows: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
   speed: '<path d="M4.5 16a8 8 0 1 1 15 0"/><path d="m12 13 3.5-4"/>',
+  wifi: '<path d="M4 9.5a12 12 0 0 1 16 0M7 12.8a7.5 7.5 0 0 1 10 0M10 16a3 3 0 0 1 4 0"/><circle cx="12" cy="19" r=".9"/>',
+  winMin: '<path d="M6 12h12"/>',
+  winMax: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>',
+  winRestore: '<rect x="6.5" y="8.5" width="9" height="9" rx="1.5"/><path d="M9 6.5h7a1.5 1.5 0 0 1 1.5 1.5v7"/>',
+  winClose: '<path d="m7 7 10 10M17 7 7 17"/>',
   folder: '<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z"/>'
 };
 window.icon = (name, cls = '') =>

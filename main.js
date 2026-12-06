@@ -29,6 +29,8 @@ let quitting = false;
 let statsTimer = null;
 let activeRoute = null;   // physical default route while TUN is on
 let hotspotInfo = null;
+const REPO = 'git-nexv/NEXV-v2ray';
+const update = { state: 'idle', version: null, progress: 0, error: '', file: null, notes: '' };
 const logs = [];
 const status = { state: 'disconnected', profileId: null, mode: null, since: null, error: '', socks: null, http: null };
 const traffic = { up: 0, down: 0, upRate: 0, downRate: 0 };
@@ -130,6 +132,7 @@ function snapshot() {
     status: { ...status },
     traffic: { ...traffic },
     hotspot: hotspotInfo,
+    update: { ...update, file: undefined },
     version: app.getVersion(),
     platform: process.platform
   };
@@ -538,6 +541,60 @@ function handleDeepLink(argv) {
   addInput(payload).then(r => send('toast', `Imported ${r.count} server${r.count === 1 ? '' : 's'}.`), e => send('toast', e.message));
 }
 
+// ---------------------------------------------------------------- self-update from GitHub Releases
+const newer = (a, b) => {
+  const x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+function setUpdate(patch) { Object.assign(update, patch); send('update', { ...update, file: undefined }); }
+
+async function checkAndDownloadUpdate() {
+  if (update.state === 'checking' || update.state === 'downloading') return update;
+  if (update.state === 'ready') return update;
+  setUpdate({ state: 'checking', error: '', progress: 0 });
+  try {
+    const res = await enet.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'NEXV-Ray', Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+    if (!res.ok) throw Error(`GitHub answered ${res.status}.`);
+    const rel = await res.json();
+    if (!newer(rel.tag_name, app.getVersion())) { setUpdate({ state: 'latest', version: app.getVersion() }); return update; }
+    const asset = (rel.assets || []).find(a => /\.exe$/i.test(a.name));
+    if (!asset) throw Error('The new release has no installer yet. Try again in a few minutes.');
+    const version = String(rel.tag_name).replace(/^v/, '');
+    setUpdate({ state: 'downloading', version, notes: rel.body || '' });
+    const file = path.join(app.getPath('temp'), `NEXV-Ray-Setup-${version}.exe`);
+    const dl = await enet.fetch(asset.browser_download_url, { headers: { 'User-Agent': 'NEXV-Ray' }, cache: 'no-store' });
+    if (!dl.ok || !dl.body) throw Error(`Download failed (${dl.status}).`);
+    const total = Number(dl.headers.get('content-length')) || asset.size || 0;
+    const out = fs.createWriteStream(`${file}.part`);
+    let got = 0, lastSent = 0;
+    const reader = dl.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      got += value.length;
+      if (!out.write(Buffer.from(value))) await new Promise(r => out.once('drain', r));
+      if (total && Date.now() - lastSent > 250) { lastSent = Date.now(); setUpdate({ progress: got / total }); }
+    }
+    await new Promise((r, j) => out.end(e => (e ? j(e) : r())));
+    if (asset.size && got !== asset.size) throw Error('The download was incomplete. Try again.');
+    fs.renameSync(`${file}.part`, file);
+    setUpdate({ state: 'ready', progress: 1, file });
+    log(`Update ${version} downloaded; it installs when NEXV Ray restarts.`);
+  } catch (e) {
+    setUpdate({ state: 'error', error: e.message });
+  }
+  return update;
+}
+
+// Runs the downloaded installer silently after we exit; it reopens NEXV Ray when done.
+function launchInstaller() {
+  if (update.state !== 'ready' || !update.file || !fs.existsSync(update.file) || process.platform !== 'win32') return false;
+  spawn(update.file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  update.state = 'installing';
+  return true;
+}
+
 // ---------------------------------------------------------------- IPC
 const handlers = {
   'state:get': () => snapshot(),
@@ -594,6 +651,8 @@ const handlers = {
   'win:maximize': () => { if (!win) return false; if (win.isMaximized()) win.unmaximize(); else win.maximize(); return win.isMaximized(); },
   'win:close': () => win?.close(),
   'app:copy': (_e, text) => clipboard.writeText(String(text)),
+  'update:check': () => checkAndDownloadUpdate().then(u => ({ ...u, file: undefined })),
+  'update:install': () => { if (update.state !== 'ready') throw Error('No update is ready.'); quitting = true; app.quit(); },
   'app:coreVersion': () => new Promise(resolve => {
     if (!fs.existsSync(xrayPath())) return resolve('not installed');
     execFile(xrayPath(), ['version'], { windowsHide: true, timeout: 4000 }, (err, out) => resolve(err ? 'unknown' : (String(out).match(/Xray\s+([\d.]+)/) || [])[1] || 'unknown'));
@@ -631,8 +690,10 @@ app.whenReady().then(async () => {
     if (stale.length) broadcast();
   }
   if (store.settings.connectOnLaunch && store.data.selectedId) connect().catch(() => {});
+  if (store.settings.autoUpdate && app.isPackaged) setTimeout(() => checkAndDownloadUpdate(), 8000);
 });
 
+app.on('will-quit', () => { launchInstaller(); });
 app.on('before-quit', event => {
   quitting = true;
   if (core || store?.data.state.systemProxySet || store?.data.state.tunActive || store?.data.state.killSwitch || sys?.ctrl || hotspotInfo?.state === 'On') {

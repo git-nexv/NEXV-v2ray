@@ -395,6 +395,28 @@ function bindForm(root) {
 }
 
 let coreVersion = '';
+function updateFieldHtml() {
+  const u = S.update || { state: 'idle' };
+  const text = {
+    idle: 'Check GitHub for a newer version',
+    checking: 'Checking for updates…',
+    latest: 'You have the latest version',
+    downloading: `Downloading ${esc(u.version)}… ${Math.round((u.progress || 0) * 100)}%`,
+    ready: `Version ${esc(u.version)} is ready. Restart NEXV Ray to install it.`,
+    installing: 'Installing…',
+    error: `Update failed: ${esc(u.error)}`
+  }[u.state];
+  const bar = u.state === 'downloading' ? `<span class="usage-bar" style="margin-top:6px;display:block"><i style="width:${((u.progress || 0) * 100).toFixed(1)}%"></i></span>` : '';
+  const btn = u.state === 'ready' ? `<button class="btn primary" id="updateBtn">${icon('refresh')}Restart &amp; Update</button>`
+    : `<button class="btn" id="updateBtn" ${u.state === 'checking' || u.state === 'downloading' ? 'disabled' : ''}>${icon('refresh')}Update</button>`;
+  return `<div class="field-text"><b>Software update</b><small>${text}</small>${bar}</div>${btn}`;
+}
+function bindUpdate() {
+  const b = $('#updateBtn');
+  if (!b) return;
+  b.onclick = () => S.update?.state === 'ready' ? attempt(() => api.installUpdate()) : attempt(() => api.checkUpdate());
+}
+api.onUpdate(u => { if (!S) return; S.update = u; const f = $('#updateField'); if (f) { f.innerHTML = updateFieldHtml(); bindUpdate(); } });
 function hotspotDetails(hs) {
   if (!S.settings.hotspot || !hs || hs.state !== 'On') return '';
   const rows = [['Network name', hs.ssid], ['Password', hs.pass], ['Devices', String(hs.clients ?? 0)]];
@@ -446,10 +468,13 @@ function renderSettings() {
     <h4>About</h4>
     <div class="group-card card">
       <div class="field"><div class="field-text"><b>NEXV Ray</b><small>Version ${esc(S.version)}</small></div></div>
+      <div class="field" id="updateField">${updateFieldHtml()}</div>
+      ${switchField('autoUpdate', 'Download updates automatically', 'Checks GitHub on launch; the update installs the next time NEXV Ray restarts')}
       <div class="field"><div class="field-text"><b>Xray-core</b><small id="coreVersion">${esc(coreVersion || 'Checking…')}</small></div></div>
     </div>`;
   bindForm(root);
   $('#openData').onclick = () => api.openData();
+  bindUpdate();
   if (!coreVersion) api.coreVersion().then(v => { coreVersion = v; const el = $('#coreVersion'); if (el) el.textContent = v; });
 }
 

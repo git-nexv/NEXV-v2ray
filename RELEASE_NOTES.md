@@ -1,8 +1,9 @@
-## NEXV Ray 3.1.0 for Windows
+## NEXV Ray 3.2.0 for Windows
 
-**Download:** `NEXV-Ray-Setup-3.1.0.exe` below, then run it. Windows 10 and 11 (64-bit).
+**Download:** `NEXV-Ray-Setup-3.2.0.exe` below, then run it. Windows 10 and 11 (64-bit).
 
 ### What's new
+- **In-app updates:** Settings → About → Update downloads the newest version from GitHub. It installs when NEXV Ray restarts (or press Restart & Update). Automatic download on launch is on by default.
 - **TUN mode fixed:** the tunnel engine was started with options it does not accept, so TUN never connected.
 - **Hotspot:** Settings → Hotspot shares this PC's internet. While connected in TUN mode, devices on the hotspot use the VPN automatically.
 - **Kill switch in every mode:** System Proxy, TUN and Manual. Only NEXV Ray can reach the internet while it is on.

@@ -279,6 +279,9 @@ async function cleanupAfterCore(keepKillSwitch = false) {
 async function disconnect(silent, keepKillSwitch = false) {
   if (!silent) setStatus({ state: 'disconnecting' });
   await stopCore();
+  // Close the hotspot/LAN proxy ports (no-op when the helper never ran, so
+  // quitting never triggers a UAC prompt just for cleanup).
+  await sys.lanFirewall(false).catch(() => {});
   await cleanupAfterCore(keepKillSwitch);
   setStatus({ state: 'disconnected', since: null, error: '' });
   if (!silent) log('Disconnected');
@@ -503,14 +506,28 @@ async function setHotspot(on) {
   try {
     hotspotInfo = await sys.hotspot(on ? 'start' : 'stop');
     if (on) log(`Hotspot on: ${hotspotInfo.ssid}`);
-    if (!on) await sys.lanFirewall(false).catch(() => {});
+    else await sys.lanFirewall(false).catch(() => {});
   } catch (e) {
     hotspotInfo = null;
     if (on) store.settings.hotspot = false;
     broadcast();
     throw e;
   }
-  broadcast();
+  // The local proxy binds to the hotspot/LAN only when the hotspot flag is on
+  // at connect time, so an active connection must reconnect to share (or
+  // unshare) the VPN. A failed reconnect must not turn the hotspot setting
+  // back off: the hotspot itself is already on in Windows.
+  if (status.state === 'connected') {
+    try {
+      await connect();
+    } catch (e) {
+      const msg = on ? `Hotspot is on, but the VPN could not be shared with it: ${e.message}` : `Hotspot is off, reconnect failed: ${e.message}`;
+      log(msg, 'error');
+      send('toast', msg);
+    }
+  } else {
+    broadcast();
+  }
 }
 
 async function updateSettings(patch) {
@@ -518,7 +535,6 @@ async function updateSettings(patch) {
     store.settings.hotspot = !!patch.hotspot;
     await setHotspot(!!patch.hotspot);
     delete patch.hotspot;
-    if (status.state === 'connected') await connect().catch(e => send('toast', e.message));
   }
   const before = JSON.stringify(RECONNECT_KEYS.map(k => store.settings[k]));
   Object.assign(store.settings, patch);

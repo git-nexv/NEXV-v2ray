@@ -425,9 +425,9 @@ function hotspotDetails(hs) {
   if (connected && S.status.mode === 'tun') note = 'Devices on the hotspot go through the VPN automatically.';
   else if (connected) {
     rows.push(['Proxy for devices', `${hs.ip}:${S.settings.httpPort} (HTTP) · ${hs.ip}:${S.settings.socksPort} (SOCKS5)`]);
-    note = 'In System Proxy / Manual mode, set the proxy above on each device, or switch to TUN to share the VPN with no setup.';
+    note = 'In System Proxy / Manual mode, set the proxy above on each device. Windows may take up to a minute to start routing to new devices after they join.';
   }
-  return `<div class="hotspot-info">${rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}<span></span><small>${esc(note)}</small></div>`;
+  return `<div class="hotspot-info">${rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}<span></span><small>${esc(note)} · IP shown is this PC on the hotspot network.</small></div>`;
 }
 function renderSettings() {
   const root = $('#settingsBody');

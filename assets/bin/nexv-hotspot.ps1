@@ -38,7 +38,14 @@ try {
         $null = Await ($manager.StopTetheringAsync()) $resultType
     }
     $cfg = $manager.GetCurrentAccessPointConfiguration()
-    Out-Json @{ ok = $true; state = $manager.TetheringOperationalState.ToString(); ssid = $cfg.Ssid; pass = $cfg.Passphrase; clients = $manager.ClientCount; ip = '192.168.137.1' }
+    # The hotspot gateway is not always 192.168.137.1 (it follows the ICS
+    # adapter address), so read it instead of assuming the default.
+    $ip = '192.168.137.1'
+    try {
+        $hit = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop | Where-Object { $_.IPAddress -like '192.168.137.*' } | Select-Object -First 1
+        if ($hit) { $ip = $hit.IPAddress }
+    } catch {}
+    Out-Json @{ ok = $true; state = $manager.TetheringOperationalState.ToString(); ssid = $cfg.Ssid; pass = $cfg.Passphrase; clients = $manager.ClientCount; ip = $ip }
 } catch {
     Out-Json @{ ok = $false; error = $_.Exception.Message }
 }

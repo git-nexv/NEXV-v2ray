@@ -217,6 +217,9 @@ namespace NexHelper {
                 dynamic policy = GetFwPolicy();
                 RemoveRule(policy, KS_RULE_V4);
                 RemoveRule(policy, KS_RULE_V6);
+                // Also close the hotspot/LAN proxy ports on the way out.
+                RemoveRule(policy, "nex v2ray Proxy");
+                RemoveRule(policy, "nex v2ray Proxy UDP");
                 string backup = KsBackupFile();
                 if (File.Exists(backup) || killSwitchArmed) {
                     var restore = new Dictionary<int, int> { { 1, 1 }, { 2, 1 }, { 4, 1 } };
@@ -239,6 +242,7 @@ namespace NexHelper {
         // Opens the local proxy ports to devices on the hotspot / LAN.
         static void SetLanFirewall(bool open, int socksPort, int httpPort) {
             dynamic policy = GetFwPolicy();
+            RemoveRule(policy, "nex v2ray Proxy UDP");
             RemoveRule(policy, "nex v2ray Proxy");
             if (!open) return;
             Type ruleType = Type.GetTypeFromProgID("HNetCfg.FWRule");
@@ -249,9 +253,22 @@ namespace NexHelper {
             r.Action = 1;
             r.Protocol = 6;  // TCP
             r.LocalPorts = socksPort + "," + httpPort;
+            // Only other devices on the local network may use this proxy.
+            r.RemoteAddresses = "LocalSubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16";
             r.Profiles = 0x7FFFFFFF;
             r.Enabled = true;
             policy.Rules.Add(r);
+            dynamic u = Activator.CreateInstance(ruleType);
+            u.Name = "nex v2ray Proxy UDP";
+            u.Grouping = KS_GROUP;
+            u.Direction = 1; // in
+            u.Action = 1;
+            u.Protocol = 17;  // UDP (SOCKS5 UDP associate)
+            u.LocalPorts = socksPort.ToString();
+            u.RemoteAddresses = "LocalSubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16";
+            u.Profiles = 0x7FFFFFFF;
+            u.Enabled = true;
+            policy.Rules.Add(u);
         }
 
         static void TestFirewallRule() {

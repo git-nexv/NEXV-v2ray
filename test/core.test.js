@@ -74,3 +74,10 @@ test('direct routing sends the catch-all rule to the direct outbound', () => {
   assert.equal(cfg.routing.rules.at(-1).outboundTag, 'direct');
   assert.equal(cfg.inbounds.length, 2);
 });
+
+test('hotspot mode binds the proxy inbounds to the LAN', () => {
+  const cfg = buildConfig(parseLink(trojan), { ...DEFAULT_SETTINGS, hotspot: true, allowLan: true }, { apiPort: 1, lan: true });
+  assert.ok(cfg.inbounds.filter(i => i.tag !== 'api').every(i => i.listen === '0.0.0.0'));
+  const plain = buildConfig(parseLink(trojan), { ...DEFAULT_SETTINGS, hotspot: false, allowLan: false }, { apiPort: 1 });
+  assert.ok(plain.inbounds.filter(i => i.tag !== 'api').every(i => i.listen === '127.0.0.1'));
+});

@@ -143,6 +143,17 @@ function addMenu(anchor) {
 }
 $$('[data-action]').forEach(b => { b.onclick = () => importActions[b.dataset.action](); });
 
+// ---------------------------------------------------------------- sidebar rail
+const appEl = $('.app');
+function setRail(on) {
+  appEl.classList.toggle('rail', on);
+  localStorage.setItem('sidebarRail', on ? '1' : '0');
+  const b = $('#railToggle');
+  b.title = on ? 'Expand sidebar' : 'Collapse sidebar';
+}
+$('#railToggle').onclick = () => setRail(!appEl.classList.contains('rail'));
+setRail(localStorage.getItem('sidebarRail') === '1');
+
 // ---------------------------------------------------------------- navigation & toolbar
 function go(p) {
   page = p;
@@ -435,38 +446,38 @@ function renderSettings() {
   const hs = S.hotspot;
   root.innerHTML = `
     <h4>Connection</h4>
-    <div class="group-card card">
+    <div class="group-card card glass">
       ${selectField('mode', 'Connection mode', 'How Windows traffic reaches the tunnel', [['proxy', 'System Proxy'], ['tun', 'TUN — whole device'], ['manual', 'Manual — local proxy only']])}
       ${switchField('killSwitch', 'Kill switch', 'Only NEXV Ray may reach the internet; if the tunnel drops, everything is blocked. Works in every mode and asks for administrator permission.')}
       ${switchField('connectOnLaunch', 'Connect on launch', 'Connect to the selected server when the app opens')}
     </div>
     <p class="hint">System Proxy covers browsers and most apps. TUN routes every app, including games and terminals, and asks for administrator permission.</p>
     <h4>Hotspot</h4>
-    <div class="group-card card">
+    <div class="group-card card glass">
       ${switchField('hotspot', 'Share this PC’s internet', hs && /ing$/.test(hs.state) ? `${hs.state}…` : 'Turns on Windows Mobile Hotspot. While NEXV Ray is connected, the hotspot is shared through the VPN.', { disabled: hs && /ing$/.test(hs.state) })}
       ${hotspotDetails(hs)}
     </div>
     <h4>Local Proxy</h4>
-    <div class="group-card card">
+    <div class="group-card card glass">
       ${numberField('socksPort', 'SOCKS5 port')}
       ${numberField('httpPort', 'HTTP port')}
       ${switchField('allowLan', 'Allow connections from LAN', 'Let other devices on your network use this proxy')}
     </div>
     <h4>General</h4>
-    <div class="group-card card">
+    <div class="group-card card glass">
       ${selectField('theme', 'Appearance', '', [['system', 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']])}
       ${switchField('launchAtLogin', 'Launch at login', 'Start minimized in the notification area')}
       ${switchField('closeToTray', 'Keep running in the notification area', 'Closing the window keeps the connection active')}
       ${switchField('autoUpdateSubs', 'Update subscriptions automatically', 'Refresh subscriptions older than 12 hours on launch')}
     </div>
     <h4>Advanced</h4>
-    <div class="group-card card">
+    <div class="group-card card glass">
       ${selectField('logLevel', 'Core log level', '', [['warning', 'Warning'], ['info', 'Info'], ['debug', 'Debug'], ['error', 'Error'], ['none', 'None']])}
       ${textField('pingUrl', 'Latency test URL', 'Used for the real latency test through the tunnel')}
       <div class="field"><div class="field-text"><b>App data</b><small>Profiles, subscriptions and settings stored on this PC</small></div><button class="btn" id="openData">${icon('folder')}Open Folder</button></div>
     </div>
     <h4>About</h4>
-    <div class="group-card card">
+    <div class="group-card card glass">
       <div class="field"><div class="field-text"><b>NEXV Ray</b><small>Version ${esc(S.version)}</small></div></div>
       <div class="field" id="updateField">${updateFieldHtml()}</div>
       ${switchField('autoUpdate', 'Download updates automatically', 'Checks GitHub on launch; the update installs the next time NEXV Ray restarts')}
@@ -489,9 +500,9 @@ function renderRouting() {
   const r = S.settings.rules;
   root.innerHTML = `
     <h4>Routing Mode</h4>
-    <div class="presets">${presets.map(([id, ic, t, d]) => `<button class="preset card${S.settings.routing === id ? ' active' : ''}" data-preset="${id}">${icon(ic)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>
+    <div class="presets">${presets.map(([id, ic, t, d]) => `<button class="preset card glass${S.settings.routing === id ? ' active' : ''}" data-preset="${id}">${icon(ic)}<b>${t}</b><small>${d}</small></button>`).join('')}</div>
     <h4>Filters</h4>
-    <div class="group-card card">
+    <div class="group-card card glass">
       ${switchField('blockAds', 'Block ads and trackers', 'Uses the geosite ad list shipped with Xray')}
       ${textField('dns', 'DNS servers', 'Separate with commas', S.settings.dns.join(', '))}
     </div>

@@ -9,19 +9,22 @@
 </head>
 <body>
 <div class="app">
-  <aside class="sidebar">
+  <div class="aurora" aria-hidden="true"></div>
+  <div class="aurora aurora-2" aria-hidden="true"></div>
+  <aside class="sidebar glass glass-refract">
     <div class="drag sidebar-top"></div>
     <div class="brand">
       <img src="../assets/icon.png" alt="" class="brand-icon">
-      <div><b>NEXV Ray</b><small id="brandStatus">Not connected</small></div>
+      <div class="brand-text"><b>NEXV Ray</b><small id="brandStatus">Not connected</small></div>
+      <button id="railToggle" class="icon-btn rail-toggle" title="Collapse sidebar"><span data-icon="collapse"></span></button>
     </div>
-    <nav id="nav">
-      <button data-page="home" class="active"><span data-icon="home"></span>Home</button>
-      <button data-page="servers"><span data-icon="servers"></span>Servers<em id="navCount"></em></button>
-      <button data-page="routing"><span data-icon="routing"></span>Routing</button>
-      <button data-page="settings"><span data-icon="settings"></span>Settings</button>
-      <button data-page="logs"><span data-icon="logs"></span>Logs</button>
-    </nav>
+    <nav id="nav"><div class="nav-panel">
+      <button data-page="home" class="active"><span data-icon="home"></span><span class="nav-label">Home</span></button>
+      <button data-page="servers"><span data-icon="servers"></span><span class="nav-label">Servers</span><span class="nav-badge" id="navCount"></span></button>
+      <button data-page="routing"><span data-icon="routing"></span><span class="nav-label">Routing</span></button>
+      <button data-page="settings"><span data-icon="settings"></span><span class="nav-label">Settings</span></button>
+      <button data-page="logs"><span data-icon="logs"></span><span class="nav-label">Logs</span></button>
+    </div></nav>
     <div class="sidebar-foot">
       <div class="mini-status" id="miniStatus"><i></i><span id="miniStatusText">Disconnected</span></div>
       <small id="versionLabel"></small>
@@ -50,7 +53,7 @@
           <p id="homeSub">Choose a server and tap to connect</p>
         </div>
 
-        <button class="server-card card" id="serverCard">
+        <button class="server-card card glass" id="serverCard">
           <span class="proto" id="cardProto">—</span>
           <span class="server-card-text"><b id="cardName">No server selected</b><small id="cardMeta">Add a server to get started</small></span>
           <span class="latency" id="cardLatency"></span>
@@ -70,11 +73,11 @@
           </div>
         </div>
 
-        <div class="stats">
-          <div class="stat card"><small><span data-icon="up"></span>Upload</small><b id="upRate">0 B/s</b><em id="upTotal">0 B</em></div>
-          <div class="stat card"><small><span data-icon="down"></span>Download</small><b id="downRate">0 B/s</b><em id="downTotal">0 B</em></div>
-          <div class="stat card"><small><span data-icon="clock"></span>Duration</small><b id="duration">00:00:00</b><em id="modeLabel">—</em></div>
-          <button class="stat card clickable" id="delayTile"><small><span data-icon="bolt"></span>Latency</small><b id="delay">—</b><em>Tap to test</em></button>
+        <div class="stats glass">
+          <div class="stat"><small><span data-icon="up"></span>Upload</small><b id="upRate">0 B/s</b><em id="upTotal">0 B</em></div>
+          <div class="stat"><small><span data-icon="down"></span>Download</small><b id="downRate">0 B/s</b><em id="downTotal">0 B</em></div>
+          <div class="stat"><small><span data-icon="clock"></span>Duration</small><b id="duration">00:00:00</b><em id="modeLabel">—</em></div>
+          <button class="stat clickable" id="delayTile"><small><span data-icon="bolt"></span>Latency</small><b id="delay">—</b><em>Tap to test</em></button>
         </div>
         <div class="endpoints" id="endpoints"></div>
       </div>
@@ -97,13 +100,13 @@
 
     <section class="page" id="page-routing"><div id="routingBody" class="form"></div></section>
     <section class="page" id="page-settings"><div id="settingsBody" class="form"></div></section>
-    <section class="page" id="page-logs"><div class="logs" id="logs"></div></section>
+    <section class="page" id="page-logs"><div class="logs glass" id="logs"></div></section>
   </main>
 </div>
 
-<div class="menu" id="menu" hidden></div>
+<div class="menu glass glass-refract" id="menu" hidden></div>
 <div class="modal-backdrop" id="modal" hidden>
-  <form class="modal" id="modalForm">
+  <form class="modal glass glass-refract" id="modalForm">
     <h3 id="modalTitle"></h3>
     <p id="modalText"></p>
     <div id="modalField"></div>

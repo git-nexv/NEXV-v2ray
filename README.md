@@ -2,7 +2,7 @@
 
 A V2Ray / Xray client for Windows with a clean, macOS-style interface. Import share links or subscriptions, pick a server, and connect with one tap — through the Windows system proxy or a TUN adapter that covers every app.
 
-[![Download NEXV Ray for Windows](https://img.shields.io/badge/Download-Windows%20Installer-0a84ff?style=for-the-badge&logo=windows)](https://github.com/git-nexv/NEXV-v2ray/releases/latest/download/NEXV-Ray-Setup-3.2.1.exe)
+[![Download NEXV Ray for Windows](https://img.shields.io/badge/Download-Windows%20Installer-0a84ff?style=for-the-badge&logo=windows)](https://github.com/git-nexv/NEXV-v2ray/releases/latest/download/NEXV-Ray-Setup-3.3.0.exe)
 
 ## Features
 
@@ -16,6 +16,7 @@ A V2Ray / Xray client for Windows with a clean, macOS-style interface. Import sh
 - **Routing**: Global, Bypass Iran (geosite/geoip), or Direct, plus custom Direct / Proxy / Block rules and ad blocking.
 - **Hotspot:** Settings → Hotspot turns on Windows Mobile Hotspot and opens the local proxy to devices on it. In System Proxy / Manual mode, set the address it shows as the proxy on each device; TUN mode asks for administrator permission.
 - Import from the clipboard (`Ctrl+V`), from a file, or through `nexv://import/<link>` links.
+- **Liquid-glass interface:** a frosted aurora backdrop behind every pane, with specular rims, lit edges and a collapsible icon-rail sidebar. Follows Windows light/dark and reduced-transparency settings.
 - TCP latency test for every server, notification-area menu, launch at login, light/dark themes and Mica on Windows 11.
 
 NEXV Ray does not provide servers. You need a working link or subscription from your provider.
@@ -29,7 +30,7 @@ npm start           # run in development
 npm run build       # Windows only: downloads Xray, tun2socks and Wintun, compiles nex-helper, builds the installer
 ```
 
-`npm run build` writes `dist/NEXV-Ray-Setup-3.2.1.exe`. Binaries already present in `assets/bin` are reused. ## Releases
+`npm run build` writes `dist/NEXV-Ray-Setup-3.3.0.exe`. Binaries already present in `assets/bin` are reused. ## Releases
 
 The workflow in `docs/release-workflow.yml` builds the installer on a Windows runner and publishes it as the GitHub Release `v<version>` (from `package.json`). Copy it to `.github/workflows/release.yml` in the repository to enable it; every push to `main` then rebuilds and updates the release for the current version.
 

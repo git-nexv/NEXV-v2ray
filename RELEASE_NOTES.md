@@ -1,12 +1,12 @@
-## NEXV Ray 3.2.1 for Windows
+## NEXV Ray 3.3.0 for Windows
 
-**Download:** `NEXV-Ray-Setup-3.2.1.exe` below, then run it. Windows 10 and 11 (64-bit).
+**Download:** `NEXV-Ray-Setup-3.3.0.exe` below, then run it. Windows 10 and 11 (64-bit).
 
 ### What's new
-- **Hotspot sharing fixed:** turning the hotspot on now reconnects the tunnel so the local proxy listens on the LAN. Before, Xray kept listening on `127.0.0.1` only, so phones on the hotspot could not reach the proxy at all.
-- **Hotspot proxy firewall:** the inbound rule now also covers UDP (SOCKS5 UDP associate) for hotspot devices, and is limited to the local network instead of every address.
-- **Firewall cleanup:** the proxy rule is removed on disconnect, on helper shutdown and on quit, so the local proxy ports are no longer left open after NEXV Ray closes.
-- **Hotspot address:** the address shown for devices is read from the network adapter instead of always assuming `192.168.137.1`.
-- Settings no longer reconnect twice when the hotspot is toggled.
+- **A glass interface.** The whole window is rebuilt on a layered glass system: a soft aurora backdrop behind the panes, a frosted backdrop inside each one, a bright specular hairline along the top edge and a lit rim tracing the outline — so surfaces read as panes of glass sitting above the background instead of flat panels.
+- **New sidebar.** Navigation sits in its own glass panel with a raised, rim-lit pill marking the current page, a count badge on Servers and a status pill in the footer. The whole bar collapses to a slim icon rail with the button beside the app name, and remembers what you picked.
+- **Floating menus and dialogs.** Menus and dialogs frost harder than the page beneath them, cast a deeper shadow and ease in, so they read as genuinely in front. Destructive items tint red, including their icon.
+- **Deeper cards.** The server card, the traffic stats, the settings groups and the log view are now glass panes too, with hover states that lift rather than just change colour.
+- Menus no longer paint their sheen over their own text, and the interface respects Windows' reduced-transparency setting by falling back to solid panes.
 
 Windows SmartScreen may warn because the installer is not code-signed: choose **More info → Run anyway**.

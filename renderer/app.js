@@ -422,7 +422,9 @@ function hotspotDetails(hs) {
   const rows = [['Network name', hs.ssid], ['Password', hs.pass], ['Devices', String(hs.clients ?? 0)]];
   const connected = S.status.state === 'connected';
   let note = 'Not connected: devices use your normal internet.';
-  if (connected && S.status.mode === 'tun') note = 'Devices on the hotspot go through the VPN automatically.';
+  if (connected && S.status.mode === 'tun') note = S.hotspot && S.hotspot.vpnShared === false
+    ? 'Windows refused to share the VPN with the hotspot: devices get your normal internet, not the tunnel.'
+    : 'Devices on the hotspot go through the VPN automatically.';
   else if (connected) {
     rows.push(['Proxy for devices', `${hs.ip}:${S.settings.httpPort} (HTTP) · ${hs.ip}:${S.settings.socksPort} (SOCKS5)`]);
     note = 'In System Proxy / Manual mode, set the proxy above on each device. Windows may take up to a minute to start routing to new devices after they join.';

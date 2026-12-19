@@ -1,6 +1,12 @@
-# NEXV Ray: turns Windows Mobile Hotspot on/off, shares the physical internet connection
-# (never the NEXV TUN adapter), and reports SSID, password and the hotspot gateway address as JSON.
-param([string]$Action = "status")
+# NEXV Ray: turns Windows Mobile Hotspot on/off, anchors the tethering NAT to the right
+# connection (the physical internet, or with -Share tun the NEXV TUN adapter so hotspot
+# devices go through the VPN), and reports SSID, password and the hotspot gateway as JSON.
+param(
+    [string]$Action = "status",
+    # auto: never anchor the hotspot to the NEXV TUN adapter. tun: prefer the tunnel's
+    # connection profile, so the tethering NAT routes hotspot devices through the VPN.
+    [ValidateSet("auto", "tun")] [string]$Share = "auto"
+)
 $ErrorActionPreference = "Stop"
 function Out-Json($obj) { Write-Output ($obj | ConvertTo-Json -Compress) }
 
@@ -34,9 +40,10 @@ try {
         $all = @([Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()) +
                @([Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles())
         $tug = Get-TunGuid
+        $allowTun = $Share -eq 'tun'
         foreach ($p in $all) {
             if (-not $p -or -not $p.NetworkAdapter) { continue }
-            if ($tug -and $p.NetworkAdapter.NetworkAdapterId.ToString().ToLower() -eq $tug) { continue }
+            if (-not $allowTun -and $tug -and $p.NetworkAdapter.NetworkAdapterId.ToString().ToLower() -eq $tug) { continue }
             if ($p.GetNetworkConnectivityLevel().ToString() -ne 'InternetAccess') { continue }
             return $p
         }
@@ -76,9 +83,10 @@ try {
     if (-not $manager) {
         # Capability lookup can be strict about the profile; try every other profile too.
         $tug = Get-TunGuid
+        $allowTun = $Share -eq 'tun'
         foreach ($p in @([Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles())) {
             if (-not $p -or -not $p.NetworkAdapter) { continue }
-            if ($tug -and $p.NetworkAdapter.NetworkAdapterId.ToString().ToLower() -eq $tug) { continue }
+            if (-not $allowTun -and $tug -and $p.NetworkAdapter.NetworkAdapterId.ToString().ToLower() -eq $tug) { continue }
             try {
                 if ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::GetTetheringCapabilityFromConnectionProfile($p).ToString() -eq 'Enabled') {
                     $manager = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($p)

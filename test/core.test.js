@@ -90,8 +90,14 @@ test('the hotspot scripts and ICS command are present in assets/bin', () => {
   const ics = fs.readFileSync(path.join(bin, 'nexv-ics.ps1'), 'utf8');
   assert.match(hotspot, /GetConnectionProfiles/);
   assert.match(hotspot, /Get-HotspotGateway/);
+  // TUN mode must be able to anchor the tethering NAT to the tunnel profile.
+  assert.match(hotspot, /-Share/);
+  assert.match(hotspot, /allowTun/);
   assert.match(ics, /EnableSharing\(0\)/);
   assert.match(ics, /EnableSharing\(1\)/);
   assert.match(ics, /Wi-Fi Direct/);
+  // The script must report what actually stuck, not just exit silently.
+  assert.match(ics, /ResultFile/);
+  assert.match(ics, /ICS_OK/);
 });
 

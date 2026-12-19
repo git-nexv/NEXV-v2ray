@@ -584,6 +584,17 @@ namespace NexHelper {
                                             } catch (Exception ex) {
                                                 resp = "{\"ok\":false,\"error\":\"" + JsonEsc(ex.Message) + "\"}";
                                             }
+                                        } else if (cmd == "forward") {
+                                            // Enable/disable IP forwarding on the given adapters so hotspot
+                                            // traffic can follow the routing table into the tunnel (TUN mode).
+                                            var fAliases = GetJsonStringArray(line, "aliases");
+                                            bool fwdOn = GetJsonString(line, "on") != "0";
+                                            foreach (string alias in fAliases) {
+                                                if (!string.IsNullOrWhiteSpace(alias)) {
+                                                    RunCmd("netsh", "interface ipv4 set interface name=\"" + alias.Trim() + "\" forwarding=" + (fwdOn ? "enabled" : "disabled"));
+                                                }
+                                            }
+                                            resp = "{\"ok\":true}";
                                         } else if (cmd == "ics") {
                                             try {
                                                 string pub = GetJsonString(line, "public");

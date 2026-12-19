@@ -244,9 +244,9 @@ async function connect(profileId = store.data.selectedId) {
       log('Kill switch on: only NEXV Ray can reach the internet');
     }
     if (s.hotspot) await sys.lanFirewall(true, s.socksPort, s.httpPort).catch(e => log(`Hotspot firewall: ${e.message}`, 'error'));
-    // Point ICS at the right adapter for this mode. In TUN mode that is NexVTun, so
-    // hotspot devices go through the tunnel instead of straight out of the physical
-    // adapter (which would silently bypass the VPN while the hotspot looks connected).
+    // Share the hotspot through the right path for this mode. In TUN mode that means the
+    // tunnel, by one of two independent Windows mechanisms (see shareHotspotIcs), so
+    // hotspot devices go through the VPN instead of straight out of the physical adapter.
     if (s.hotspot) await shareHotspotIcs(mode === 'tun').catch(e => log(`Hotspot ICS: ${e.message}`, 'error'));
     store.save();
     startStats(apiPort);
@@ -504,35 +504,69 @@ async function selectProfile(id, reconnect) {
   if (reconnect && changed && status.state === 'connected') await connect(id).catch(e => send('toast', e.message));
 }
 
-// Makes Windows ICS share the right adapter with the hotspot adapter. In TUN mode
-// that must be the NexVTun adapter, so hotspot devices are NATted into the tunnel
-// and go through the VPN; sharing the physical adapter there would give phones the
-// raw internet and silently bypass the VPN. Otherwise the physical internet adapter
-// is shared, so devices at least get online.
+// Makes the hotspot go through the VPN in TUN mode, with two independent Windows
+// mechanisms tried in order:
+//   1. ICS sharing the NexVTun adapter (public) with the hotspot adapter (private),
+//      plus IP forwarding on both, so the routing stack sends hotspot traffic into
+//      the tunnel (tun2socks accepts packets from the hotspot subnet).
+//   2. Windows Mobile Hotspot's own tethering NAT, re-anchored to the tunnel's
+//      connection profile by restarting the hotspot (briefly) with -Share tun.
+// If both are refused, the physical adapter is shared so devices stay online, and the
+// Settings note says plainly that they are not using the VPN. In other modes the
+// physical adapter is shared, so devices at least get online.
 async function shareHotspotIcs(preferTun) {
   const pair = await sys.hotspotStatus();
   if (!pair || !pair.hotspot) return;
   if (preferTun) {
-    if (await sys.ics('NexVTun', pair.hotspot, true)) { log(`Hotspot sharing: NexVTun -> ${pair.hotspot}`); return; }
-    // Windows refused to share the tunnel adapter (it can, when it is not up yet or
-    // already shared). Fall back to the physical link so devices still get online,
-    // and say plainly that they are not going through the VPN.
-    log('Windows would not share the NexVTun adapter with the hotspot; sharing the physical connection instead (hotspot devices will not use the VPN).', 'error');
+    if (await sys.ics('NexVTun', pair.hotspot, true)) {
+      await sys.forward(['NexVTun', pair.hotspot]);
+      log(`Hotspot sharing: NexVTun -> ${pair.hotspot}`);
+      setHotspotVpnShared(true);
+      return;
+    }
+    log('ICS would not share the NexVTun adapter; re-anchoring Mobile Hotspot to the tunnel.');
+    try {
+      await sys.hotspot('stop');
+      hotspotInfo = await sys.hotspot('start', 'tun');
+      if (hotspotInfo.state === 'On') {
+        await sys.forward(['NexVTun', pair.hotspot]);
+        log(`Hotspot sharing: tunnel profile -> ${hotspotInfo.ssid}`);
+        setHotspotVpnShared(true);
+        return;
+      }
+    } catch (e) {
+      log(`Re-anchoring the hotspot to the tunnel failed: ${e.message}`, 'error');
+    }
+    log('Windows refused to share the tunnel with the hotspot; sharing the physical connection instead (hotspot devices will not use the VPN).', 'error');
   }
   const pub = pair.internet || 'auto';
   await sys.ics(pub, pair.hotspot, true);
+  await sys.forward([pair.hotspot]);
   log(`Hotspot sharing: ${pub} -> ${pair.hotspot}`);
+  setHotspotVpnShared(false);
+}
+
+// hotspotInfo drives the Settings note; vpnShared tells the UI whether hotspot traffic
+// really goes through the VPN (only meaningful while TUN mode is connected).
+function setHotspotVpnShared(vpnShared) {
+  if (!hotspotInfo) return;
+  hotspotInfo = { ...hotspotInfo, vpnShared };
+  broadcast();
 }
 
 async function setHotspot(on) {
   hotspotInfo = { state: on ? 'Starting' : 'Stopping' };
   broadcast();
   try {
-    hotspotInfo = await sys.hotspot(on ? 'start' : 'stop');
+    hotspotInfo = await sys.hotspot(on ? 'start' : 'stop', on && store.settings.mode === 'tun' && status.state === 'connected' ? 'tun' : 'auto');
     if (on) {
       log(`Hotspot on: ${hotspotInfo.ssid}`);
       await shareHotspotIcs(store.settings.mode === 'tun' && status.state === 'connected').catch(e => log(`Hotspot ICS: ${e.message}`, 'error'));
     } else {
+      // Best-effort cleanup: IP forwarding on the hotspot adapter, then the ICS share
+      // and the firewall rules, so nothing is left behind.
+      const pair = await sys.hotspotStatus().catch(() => null);
+      if (pair && pair.hotspot) await sys.forward(pair.hotspot, false);
       await sys.ics('', '', false).catch(() => {});
       await sys.lanFirewall(false).catch(() => {});
     }

@@ -88,7 +88,7 @@ test('the hotspot scripts and ICS command are present in assets/bin', () => {
   const bin = path.join(__dirname, '..', 'assets', 'bin');
   const hotspot = fs.readFileSync(path.join(bin, 'nexv-hotspot.ps1'), 'utf8');
   const ics = fs.readFileSync(path.join(bin, 'nexv-ics.ps1'), 'utf8');
-  assert.match(hotspot, /Get-ConnectionProfiles/);
+  assert.match(hotspot, /GetConnectionProfiles/);
   assert.match(hotspot, /Get-HotspotGateway/);
   assert.match(ics, /EnableSharing\(0\)/);
   assert.match(ics, /EnableSharing\(1\)/);

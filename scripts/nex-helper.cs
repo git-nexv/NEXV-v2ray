@@ -415,6 +415,96 @@ namespace NexHelper {
             return list;
         }
 
+        // Windows Internet Connection Sharing (HNetCfg.HNetShare). The hotspot is only usable
+        // when ICS is actually sharing the internet-facing adapter (the Public side) to the
+        // hotspot adapter (the Private side); Windows Mobile Hotspot on its own shares nothing.
+        // In TUN mode the Public side is NexVTun, so hotspot traffic goes through the tunnel.
+        static object IcsProps(Type hnetType, object hnet, object conn) {
+            return hnetType.InvokeMember("NetConnectionProps", System.Reflection.BindingFlags.InvokeMethod, null, hnet, new object[] { conn });
+        }
+        static object IcsSharing(Type hnetType, object hnet, object conn) {
+            return hnetType.InvokeMember("INetSharingConfigurationForINetConnection", System.Reflection.BindingFlags.InvokeMethod, null, hnet, new object[] { conn });
+        }
+        static object IcsGet(object target, string name) {
+            return target.GetType().InvokeMember(name, System.Reflection.BindingFlags.GetProperty, null, target, null);
+        }
+        static void IcsCall(object target, string name, object[] args) {
+            target.GetType().InvokeMember(name, System.Reflection.BindingFlags.InvokeMethod, null, target, args);
+        }
+        static object IcsFind(Type hnetType, object hnet, List<object> conns, string alias) {
+            foreach (object conn in conns) {
+                object props = IcsProps(hnetType, hnet, conn);
+                object name = IcsGet(props, "Name");
+                object dev = IcsGet(props, "DeviceName");
+                string sName = name == null ? "" : name.ToString();
+                string sDev = dev == null ? "" : dev.ToString();
+                if (string.Equals(sName, alias, StringComparison.OrdinalIgnoreCase) || string.Equals(sDev, alias, StringComparison.OrdinalIgnoreCase)) return conn;
+            }
+            return null;
+        }
+        static bool IcsConfigure(Type hnetType, object hnet, object conn, int type) {
+            try {
+                object cfg = IcsSharing(hnetType, hnet, conn);
+                bool enabled = Convert.ToBoolean(IcsGet(cfg, "SharingEnabled"));
+                int current = enabled ? Convert.ToInt32(IcsGet(cfg, "SharingConnectionType")) : -1;
+                if (!enabled || current != type) {
+                    if (enabled) IcsCall(cfg, "DisableSharing", null);
+                    IcsCall(cfg, "EnableSharing", new object[] { type });
+                }
+                // Windows can refuse (for example when the other side is already shared):
+                // report what actually stuck instead of claiming success.
+                object check = IcsSharing(hnetType, hnet, conn);
+                return Convert.ToBoolean(IcsGet(check, "SharingEnabled")) && Convert.ToInt32(IcsGet(check, "SharingConnectionType")) == type;
+            } catch { return false; }
+        }
+
+        static bool ConfigureIcs(string shareFromAlias, string shareToAlias, int mode) {
+            Type hnetType = Type.GetTypeFromProgID("HNetCfg.HNetShare");
+            if (hnetType == null) return false;
+            if (mode != 0 && (string.IsNullOrEmpty(shareFromAlias) || string.IsNullOrEmpty(shareToAlias))) return false;
+            object hnet = Activator.CreateInstance(hnetType);
+            object every;
+            try { every = hnetType.InvokeMember("EnumEveryConnection", System.Reflection.BindingFlags.InvokeMethod, null, hnet, null); }
+            catch { return false; }
+            var conns = new List<object>();
+            foreach (object conn in (System.Collections.IEnumerable)every) conns.Add(conn);
+            if (mode == 0) {
+                // Turn sharing off on both sides (leaving a stale Public/Private share breaks
+                // the hotspot after a reconnect or a switch between modes).
+                bool off = true;
+                foreach (object conn in conns) {
+                    try {
+                        object cfg = IcsSharing(hnetType, hnet, conn);
+                        if (Convert.ToBoolean(IcsGet(cfg, "SharingEnabled"))) IcsCall(cfg, "DisableSharing", null);
+                    } catch { off = false; }
+                }
+                return off;
+            }
+            object pub = IcsFind(hnetType, hnet, conns, shareFromAlias);
+            object priv = IcsFind(hnetType, hnet, conns, shareToAlias);
+            if (pub == null || priv == null || ReferenceEquals(pub, priv)) return false;
+            bool a = IcsConfigure(hnetType, hnet, pub, 0);
+            bool b = IcsConfigure(hnetType, hnet, priv, 1);
+            return a && b;
+        }
+
+        // The physical adapter that currently carries the default route (real internet),
+        // skipping the NexVTun adapter so TUN never becomes the ICS shared (Public) side.
+        static string FindPhysicalInternetAlias() {
+            string best = null;
+            try {
+                var r = new System.Diagnostics.ProcessStartInfo("powershell.exe",
+                    "-NoProfile -NonInteractive -Command \"$r = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceAlias -ne 'NexVTun' -and $_.NextHop -ne '0.0.0.0' } | Sort-Object { $_.RouteMetric + (Get-NetIPInterface -InterfaceIndex $_.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).InterfaceMetric } | Select-Object -First 1; if ($r) { $r.InterfaceAlias }\"");
+                r.CreateNoWindow = true; r.UseShellExecute = false; r.RedirectStandardOutput = true; r.RedirectStandardError = true;
+                using (var p = System.Diagnostics.Process.Start(r)) {
+                    string outText = p.StandardOutput.ReadToEnd();
+                    p.WaitForExit(4000);
+                    if (!string.IsNullOrWhiteSpace(outText)) best = outText.Trim();
+                }
+            } catch {}
+            return best;
+        }
+
         static void RunDaemon(int parentPid, string ctrlPath) {
             activeCtrlPath = ctrlPath;
             string token = Guid.NewGuid().ToString("N");
@@ -491,6 +581,17 @@ namespace NexHelper {
                                             try {
                                                 SetLanFirewall(GetJsonString(line, "open") == "1", GetJsonInt(line, "socksPort", 10808), GetJsonInt(line, "httpPort", 10809));
                                                 resp = "{\"ok\":true}";
+                                            } catch (Exception ex) {
+                                                resp = "{\"ok\":false,\"error\":\"" + JsonEsc(ex.Message) + "\"}";
+                                            }
+                                        } else if (cmd == "ics") {
+                                            try {
+                                                string pub = GetJsonString(line, "public");
+                                                string priv = GetJsonString(line, "private");
+                                                int mode = GetJsonInt(line, "mode", 1);
+                                                if (pub == "auto") pub = FindPhysicalInternetAlias();
+                                                bool shared = ConfigureIcs(pub, priv, mode);
+                                                resp = "{\"ok\":true,\"shared\":" + (shared ? "true" : "false") + "}";
                                             } catch (Exception ex) {
                                                 resp = "{\"ok\":false,\"error\":\"" + JsonEsc(ex.Message) + "\"}";
                                             }

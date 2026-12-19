@@ -81,3 +81,17 @@ test('hotspot mode binds the proxy inbounds to the LAN', () => {
   const plain = buildConfig(parseLink(trojan), { ...DEFAULT_SETTINGS, hotspot: false, allowLan: false }, { apiPort: 1 });
   assert.ok(plain.inbounds.filter(i => i.tag !== 'api').every(i => i.listen === '127.0.0.1'));
 });
+
+test('the hotspot scripts and ICS command are present in assets/bin', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const bin = path.join(__dirname, '..', 'assets', 'bin');
+  const hotspot = fs.readFileSync(path.join(bin, 'nexv-hotspot.ps1'), 'utf8');
+  const ics = fs.readFileSync(path.join(bin, 'nexv-ics.ps1'), 'utf8');
+  assert.match(hotspot, /Get-ConnectionProfiles/);
+  assert.match(hotspot, /Get-HotspotGateway/);
+  assert.match(ics, /EnableSharing\(0\)/);
+  assert.match(ics, /EnableSharing\(1\)/);
+  assert.match(ics, /Wi-Fi Direct/);
+});
+

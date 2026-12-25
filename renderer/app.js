@@ -438,16 +438,17 @@ function renderSettings() {
   root.innerHTML = `
     <h4>Connection</h4>
     <div class="group-card card">
-      ${selectField('mode', 'Connection mode', 'How Windows traffic reaches the tunnel', [['proxy', 'System Proxy'], ['tun', 'TUN — whole device'], ['manual', 'Manual — local proxy only']])}
-      ${switchField('killSwitch', 'Kill switch', 'Only NEXV Ray may reach the internet; if the tunnel drops, everything is blocked. Works in every mode and asks for administrator permission.')}
+      ${selectField('mode', 'Connection mode', params.get('platform') === 'darwin' ? 'How Mac traffic reaches the tunnel' : 'How Windows traffic reaches the tunnel', [['proxy', 'System Proxy'], ['tun', 'TUN — whole device'], ['manual', 'Manual — local proxy only']])}
+      ${params.get('platform') === 'darwin' ? '' : switchField('killSwitch', 'Kill switch', 'Only NEXV Ray may reach the internet; if the tunnel drops, everything is blocked. Works in every mode and asks for administrator permission.')}
       ${switchField('connectOnLaunch', 'Connect on launch', 'Connect to the selected server when the app opens')}
     </div>
     <p class="hint">System Proxy covers browsers and most apps. TUN routes every app, including games and terminals, and asks for administrator permission.</p>
-    <h4>Hotspot</h4>
+    ${params.get('platform') === 'darwin' ? '' : `    <h4>Hotspot</h4>
     <div class="group-card card">
       ${switchField('hotspot', 'Share this PC’s internet', hs && /ing$/.test(hs.state) ? `${hs.state}…` : 'Turns on Windows Mobile Hotspot. While NEXV Ray is connected, the hotspot is shared through the VPN.', { disabled: hs && /ing$/.test(hs.state) })}
       ${hotspotDetails(hs)}
     </div>
+`}
     <h4>Local Proxy</h4>
     <div class="group-card card">
       ${numberField('socksPort', 'SOCKS5 port')}
@@ -581,10 +582,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeMenu(); $('#modal').hidden = true; }
   const typing = e.target.closest('input, textarea, select');
   if (!typing && e.ctrlKey && e.key.toLowerCase() === 'v') { e.preventDefault(); importActions.clipboard(); }
-  if (!typing && e.ctrlKey && /^[1-5]$/.test(e.key)) go(['home', 'servers', 'routing', 'settings', 'logs'][Number(e.key) - 1]);
+  if (!typing && (e.ctrlKey || e.metaKey) && /^[1-5]$/.test(e.key)) go(['home', 'servers', 'routing', 'settings', 'logs'][Number(e.key) - 1]);
 });
 
 if (params.get('rounded') === '1') document.documentElement.classList.add('rounded');
+const IS_MAC = params.get('platform') === 'darwin';
+if (IS_MAC) document.documentElement.classList.add('mac');
 function setMaximized(max) {
   document.documentElement.classList.toggle('maximized', !!max);
   const b = $('#winMax');

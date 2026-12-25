@@ -12,6 +12,8 @@ const { Store, newId } = require('./lib/store');
 const { parseMany, parseUserInfo } = require('./lib/parser');
 const { buildConfig, buildTestConfig } = require('./lib/xray-config');
 const { WindowsSystem } = require('./lib/windows');
+const { MacSystem } = require('./lib/mac');
+const isMac = process.platform === 'darwin';
 
 const APP_NAME = 'NEXV Ray';
 const SUB_USER_AGENT = 'v2rayN/7.0';
@@ -57,10 +59,9 @@ function createWindow() {
     title: APP_NAME,
     icon: asset('icon.png'),
     show: false,
-    frame: false,
-    transparent: rounded,
+    ...(isMac ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 18 }, vibrancy: 'sidebar', visualEffectState: 'active' } : { frame: false, transparent: rounded }),
     resizable: true,
-    backgroundColor: rounded ? '#00000000' : (nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f7f7f8'),
+    backgroundColor: rounded || isMac ? '#00000000' : (nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f7f7f8'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { rounded: rounded ? '1' : '0', platform: process.platform } });
@@ -89,7 +90,8 @@ function showWindow() {
 function createTray() {
   let image = nativeImage.createFromPath(asset('tray-icon.png'));
   if (image.isEmpty()) image = nativeImage.createFromPath(asset('icon.png'));
-  tray = new Tray(image.resize({ width: 16, height: 16 }));
+  image = image.resize({ width: isMac ? 18 : 16, height: isMac ? 18 : 16 });
+  tray = new Tray(image);
   tray.on('click', showWindow);
   updateTray();
 }
@@ -230,14 +232,14 @@ async function connect(profileId = store.data.selectedId) {
     if (!ready) { await stopCore(); throw Error(exitReason || 'Xray could not start. Check Logs for details.'); }
 
     if (mode === 'proxy') {
-      await sys.setSystemProxy(true, s.httpPort);
+      await sys.setSystemProxy(true, s.httpPort, s.socksPort);
       store.data.state.systemProxySet = true;
     } else if (mode === 'tun') {
       store.data.state.tunActive = true;
       store.save();
       await sys.startTun({ socksPort: s.socksPort, bypassIps, route });
     }
-    if (s.killSwitch) {
+    if (s.killSwitch && !isMac) {
       store.data.state.killSwitch = true;
       store.save();
       await sys.armKillSwitch(xrayPath());
@@ -637,11 +639,11 @@ async function checkAndDownloadUpdate() {
     if (!res.ok) throw Error(`GitHub answered ${res.status}.`);
     const rel = await res.json();
     if (!newer(rel.tag_name, app.getVersion())) { setUpdate({ state: 'latest', version: app.getVersion() }); return update; }
-    const asset = (rel.assets || []).find(a => /\.exe$/i.test(a.name));
+    const asset = (rel.assets || []).find(a => isMac ? new RegExp(`mac-${process.arch}\\.dmg$`, 'i').test(a.name) : /\.exe$/i.test(a.name));
     if (!asset) throw Error('The new release has no installer yet. Try again in a few minutes.');
     const version = String(rel.tag_name).replace(/^v/, '');
     setUpdate({ state: 'downloading', version, notes: rel.body || '' });
-    const file = path.join(app.getPath('temp'), `NEXV-Ray-Setup-${version}.exe`);
+    const file = path.join(app.getPath('temp'), isMac ? `NEXV-Ray-${version}-mac-${process.arch}.dmg` : `NEXV-Ray-Setup-${version}.exe`);
     const dl = await enet.fetch(asset.browser_download_url, { headers: { 'User-Agent': 'NEXV-Ray' }, cache: 'no-store' });
     if (!dl.ok || !dl.body) throw Error(`Download failed (${dl.status}).`);
     const total = Number(dl.headers.get('content-length')) || asset.size || 0;
@@ -659,7 +661,7 @@ async function checkAndDownloadUpdate() {
     if (asset.size && got !== asset.size) throw Error('The download was incomplete. Try again.');
     fs.renameSync(`${file}.part`, file);
     setUpdate({ state: 'ready', progress: 1, file });
-    log(`Update ${version} downloaded; it installs when NEXV Ray restarts.`);
+    log(isMac ? `Update ${version} downloaded. Press Restart & Update, then drag NEXV Ray into Applications.` : `Update ${version} downloaded; it installs when NEXV Ray restarts.`);
   } catch (e) {
     setUpdate({ state: 'error', error: e.message });
   }
@@ -731,7 +733,11 @@ const handlers = {
   'win:close': () => win?.close(),
   'app:copy': (_e, text) => clipboard.writeText(String(text)),
   'update:check': () => checkAndDownloadUpdate().then(u => ({ ...u, file: undefined })),
-  'update:install': () => { if (update.state !== 'ready') throw Error('No update is ready.'); quitting = true; app.quit(); },
+  'update:install': async () => {
+    if (update.state !== 'ready') throw Error('No update is ready.');
+    if (isMac) { await shell.openPath(update.file); quitting = true; app.quit(); return; }
+    quitting = true; app.quit();
+  },
   'app:coreVersion': () => new Promise(resolve => {
     if (!fs.existsSync(xrayPath())) return resolve('not installed');
     execFile(xrayPath(), ['version'], { windowsHide: true, timeout: 4000 }, (err, out) => resolve(err ? 'unknown' : (String(out).match(/Xray\s+([\d.]+)/) || [])[1] || 'unknown'));
@@ -756,7 +762,7 @@ app.whenReady().then(async () => {
   store = new Store(app.getPath('userData'));
   store.settings.hotspot = false;
   hotspotInfo = null;
-  sys = new WindowsSystem(binDir(), app.getPath('userData'));
+  sys = isMac ? new MacSystem(binDir(), app.getPath('userData')) : new WindowsSystem(binDir(), app.getPath('userData'));
   applyTheme();
   nativeTheme.on('updated', () => { applyTheme(); send('theme', nativeTheme.shouldUseDarkColors); });
   // Recover from a crash that left Windows pointing at our proxy.
@@ -782,3 +788,4 @@ app.on('before-quit', event => {
   }
 });
 app.on('window-all-closed', () => { if (!tray) app.quit(); });
+app.on('activate', () => { if (app.isReady() && store) showWindow(); });

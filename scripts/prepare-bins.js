@@ -59,7 +59,8 @@ function find(dir, test) {
 }
 
 async function main() {
-  if (process.platform !== 'win32') { console.log('[prepare-bins] Not on Windows; skipping binary download.'); return; }
+  if (process.platform === 'darwin') return mac();
+  if (process.platform !== 'win32') { console.log('[prepare-bins] Not on Windows or macOS; skipping binary download.'); return; }
   fs.mkdirSync(binDir, { recursive: true });
 
   if (!has('xray.exe') || !has('geoip.dat') || !has('geosite.dat')) {
@@ -100,6 +101,32 @@ async function main() {
     } else annotate('warning', 'csc.exe not found; TUN mode will be unavailable.');
   }
   for (const name of ['xray.exe', 'geoip.dat', 'geosite.dat']) if (!has(name)) throw Error(`${name} is missing after preparation.`);
+}
+
+// macOS: Xray + tun2socks for both architectures into assets/bin-mac/{x64,arm64}.
+async function mac() {
+  const sets = { x64: ['Xray-macos-64.zip', 'tun2socks-darwin-amd64.zip'], arm64: ['Xray-macos-arm64-v8a.zip', 'tun2socks-darwin-arm64.zip'] };
+  for (const [arch, [xz, tz]] of Object.entries(sets)) {
+    const dir = path.join(root, 'assets', 'bin-mac', arch);
+    fs.mkdirSync(dir, { recursive: true });
+    const grab = async (url, pick) => {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexv-bin-'));
+      const zip = path.join(tmp, 'a.zip');
+      console.log(`[prepare-bins] downloading ${url}`);
+      await download(url, zip);
+      execFileSync('/usr/bin/unzip', ['-q', '-o', zip, '-d', path.join(tmp, 'x')], { stdio: 'inherit' });
+      for (const [want, as] of pick) {
+        const hit = find(path.join(tmp, 'x'), (_f, n) => want.test(n));
+        if (!hit) throw Error(`${want} not found in ${url}: ${listing(path.join(tmp, 'x'))}`);
+        fs.copyFileSync(hit, path.join(dir, as));
+        fs.chmodSync(path.join(dir, as), 0o755);
+      }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    };
+    if (!fs.existsSync(path.join(dir, 'xray'))) await grab(`https://github.com/XTLS/Xray-core/releases/download/v25.6.8/${xz}`, [[/^xray$/, 'xray'], [/^geoip\.dat$/, 'geoip.dat'], [/^geosite\.dat$/, 'geosite.dat']]);
+    if (!fs.existsSync(path.join(dir, 'tun2socks'))) await grab(`https://github.com/xjasonlyu/tun2socks/releases/download/v2.5.2/${tz}`, [[/^tun2socks/, 'tun2socks']]);
+    console.log(`[prepare-bins] mac ${arch}: ${fs.readdirSync(dir).join(', ')}`);
+  }
 }
 
 main().catch(e => { annotate('error', `prepare-bins: ${e.stack || e.message}`); process.exitCode = 1; });

@@ -1,7 +1,7 @@
 {
   "name": "nexv-ray-client",
-  "version": "3.3.3",
-  "description": "NEXV Ray — a V2Ray/Xray client for Windows with system proxy and TUN modes",
+  "version": "3.4.0",
+  "description": "NEXV Ray \u2014 a V2Ray/Xray client for Windows with system proxy and TUN modes",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -18,34 +18,34 @@
   "build": {
     "appId": "ir.nexv.rayclient",
     "productName": "NEXV Ray",
-    "artifactName": "NEXV-Ray-Setup-${version}.${ext}",
     "directories": {
       "output": "dist"
     },
-    "extraResources": [
-      {
-        "from": "assets/bin",
-        "to": "bin",
-        "filter": [
-          "xray.exe",
-          "geoip.dat",
-          "geosite.dat",
-          "tun2socks.exe",
-          "wintun.dll",
-          "nex-helper.exe",
-          "proxy-helper.ps1",
-          "nexv-hotspot.ps1",
-          "nexv-ics.ps1",
-          "LICENSE",
-          "LICENSE-Wintun"
-        ]
-      }
-    ],
     "win": {
       "target": [
         "nsis"
       ],
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "extraResources": [
+        {
+          "from": "assets/bin",
+          "to": "bin",
+          "filter": [
+            "xray.exe",
+            "geoip.dat",
+            "geosite.dat",
+            "tun2socks.exe",
+            "wintun.dll",
+            "nex-helper.exe",
+            "proxy-helper.ps1",
+            "nexv-hotspot.ps1",
+            "nexv-ics.ps1",
+            "LICENSE",
+            "LICENSE-Wintun"
+          ]
+        }
+      ],
+      "artifactName": "NEXV-Ray-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -72,6 +72,47 @@
           "nexv"
         ]
       }
-    ]
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon-mac.png",
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "hardenedRuntime": false,
+      "artifactName": "NEXV-Ray-${version}-mac-${arch}.${ext}",
+      "extraResources": [
+        {
+          "from": "assets/bin-mac/${arch}",
+          "to": "bin",
+          "filter": [
+            "xray",
+            "geoip.dat",
+            "geosite.dat",
+            "tun2socks"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "LSUIElement": false
+      }
+    },
+    "dmg": {
+      "title": "NEXV Ray ${version}"
+    }
   }
 }

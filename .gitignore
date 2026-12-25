@@ -11,3 +11,5 @@ run-streisand.bat
 assets/bin/geosite.dat
 assets/bin/wintun.dll
 assets/bin/nex-helper.exe
+assets/bin-mac/
+build/icon-mac.png

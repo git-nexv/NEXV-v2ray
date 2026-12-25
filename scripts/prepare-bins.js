@@ -114,7 +114,8 @@ async function mac() {
       const zip = path.join(tmp, 'a.zip');
       console.log(`[prepare-bins] downloading ${url}`);
       await download(url, zip);
-      execFileSync('/usr/bin/unzip', ['-q', '-o', zip, '-d', path.join(tmp, 'x')], { stdio: 'inherit' });
+      if (fs.existsSync('/usr/bin/unzip')) execFileSync('/usr/bin/unzip', ['-q', '-o', zip, '-d', path.join(tmp, 'x')], { stdio: 'inherit' });
+      else execFileSync('python3', ['-I', '-m', 'zipfile', '-e', zip, path.join(tmp, 'x')], { stdio: 'inherit' });
       for (const [want, as] of pick) {
         const hit = find(path.join(tmp, 'x'), (_f, n) => want.test(n));
         if (!hit) throw Error(`${want} not found in ${url}: ${listing(path.join(tmp, 'x'))}`);

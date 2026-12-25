@@ -59,7 +59,7 @@ function find(dir, test) {
 }
 
 async function main() {
-  if (process.platform === 'darwin') return mac();
+  if (process.platform === 'darwin' || process.env.NEXV_TARGET === 'mac') return mac();
   if (process.platform !== 'win32') { console.log('[prepare-bins] Not on Windows or macOS; skipping binary download.'); return; }
   fs.mkdirSync(binDir, { recursive: true });
 

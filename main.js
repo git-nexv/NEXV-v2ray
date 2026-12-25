@@ -639,11 +639,11 @@ async function checkAndDownloadUpdate() {
     if (!res.ok) throw Error(`GitHub answered ${res.status}.`);
     const rel = await res.json();
     if (!newer(rel.tag_name, app.getVersion())) { setUpdate({ state: 'latest', version: app.getVersion() }); return update; }
-    const asset = (rel.assets || []).find(a => isMac ? new RegExp(`mac-${process.arch}\\.dmg$`, 'i').test(a.name) : /\.exe$/i.test(a.name));
+    const asset = (rel.assets || []).find(a => isMac ? new RegExp(`mac-${process.arch}\\.(dmg|zip)$`, 'i').test(a.name) : /\.exe$/i.test(a.name));
     if (!asset) throw Error('The new release has no installer yet. Try again in a few minutes.');
     const version = String(rel.tag_name).replace(/^v/, '');
     setUpdate({ state: 'downloading', version, notes: rel.body || '' });
-    const file = path.join(app.getPath('temp'), isMac ? `NEXV-Ray-${version}-mac-${process.arch}.dmg` : `NEXV-Ray-Setup-${version}.exe`);
+    const file = path.join(app.getPath('temp'), isMac ? `NEXV-Ray-${version}-mac-${process.arch}${path.extname(asset.name)}` : `NEXV-Ray-Setup-${version}.exe`);
     const dl = await enet.fetch(asset.browser_download_url, { headers: { 'User-Agent': 'NEXV-Ray' }, cache: 'no-store' });
     if (!dl.ok || !dl.body) throw Error(`Download failed (${dl.status}).`);
     const total = Number(dl.headers.get('content-length')) || asset.size || 0;

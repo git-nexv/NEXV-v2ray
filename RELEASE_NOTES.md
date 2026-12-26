@@ -1,13 +1,13 @@
-# NEXV Ray 3.4.1
+# NEXV Ray 3.4.2
 
 **Downloads**
-- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.4.1.exe`
-- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.4.1-mac-arm64.zip`
-- **Mac with Intel:** `NEXV-Ray-3.4.1-mac-x64.zip`
+- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.4.2.exe`
+- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.4.2-mac-arm64.zip`
+- **Mac with Intel:** `NEXV-Ray-3.4.2-mac-x64.zip`
 
 ### What's new
-- macOS: the window buttons (close, minimize, zoom) now sit in the normal corner position.
-- macOS: the app is now properly signed, so no Terminal commands are needed to open it.
+- macOS: TUN mode asks for your password only once, the first time you use it (and again only if an update changes the TUN helper).
+- To remove the TUN helper: `sudo rm -rf /Library/NEXVRay /etc/sudoers.d/nexv-ray`
 
 ### Opening the Mac app the first time
 1. Double-click the zip and drag **NEXV Ray** into **Applications**.

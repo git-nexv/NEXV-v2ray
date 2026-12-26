@@ -442,7 +442,7 @@ function renderSettings() {
       ${params.get('platform') === 'darwin' ? '' : switchField('killSwitch', 'Kill switch', 'Only NEXV Ray may reach the internet; if the tunnel drops, everything is blocked. Works in every mode and asks for administrator permission.')}
       ${switchField('connectOnLaunch', 'Connect on launch', 'Connect to the selected server when the app opens')}
     </div>
-    <p class="hint">System Proxy covers browsers and most apps. TUN routes every app, including games and terminals, and asks for administrator permission.</p>
+    <p class="hint">System Proxy covers browsers and most apps. TUN routes every app, including games and terminals, ${params.get('platform') === 'darwin' ? 'and asks for your password only the first time.' : 'and asks for administrator permission.'}</p>
     ${params.get('platform') === 'darwin' ? '' : `    <h4>Hotspot</h4>
     <div class="group-card card">
       ${switchField('hotspot', 'Share this PC’s internet', hs && /ing$/.test(hs.state) ? `${hs.state}…` : 'Turns on Windows Mobile Hotspot. While NEXV Ray is connected, the hotspot is shared through the VPN.', { disabled: hs && /ing$/.test(hs.state) })}

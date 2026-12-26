@@ -1,6 +1,6 @@
 {
   "name": "nexv-ray-client",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "description": "NEXV Ray \u2014 a V2Ray/Xray client for Windows with system proxy and TUN modes",
   "main": "main.js",
   "scripts": {

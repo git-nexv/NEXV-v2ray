@@ -51,3 +51,20 @@ test('mac hotspot reports Internet Sharing address, else the LAN address', () =>
   const on = hotspotInfo({ ...lan, bridge100: [{ family: 'IPv4', address: '192.168.2.1', internal: false }] });
   assert.deepEqual([on.sharing, on.ip], [true, '192.168.2.1']);
 });
+
+test('mac TUN sets public DNS and restores the previous one', posix, () => {
+  const dir = tmp();
+  const calls = path.join(dir, 'calls');
+  const stub = (name, body) => fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  stub('route', 'echo "  interface: en0"');
+  stub('networksetup', `case "$1" in
+  -listnetworkserviceorder) printf '(1) USB LAN\\n(Hardware Port: USB, Device: en5)\\n\\n(2) Wi-Fi\\n(Hardware Port: Wi-Fi, Device: en0)\\n';;
+  -getdnsservers) echo "There aren't any DNS Servers set on $2.";;
+  *) echo "$*" >> ${calls};;
+esac`);
+  stub('dscacheutil', ':');
+  stub('killall', ':');
+  const functions = HELPER_SCRIPT.slice(HELPER_SCRIPT.indexOf('set_dns() {'), HELPER_SCRIPT.indexOf('stop_tun() {'));
+  execFileSync('/bin/sh', [], { input: `PATH=${dir}:$PATH; DNS=${dir}/backup\n${functions}\nset_dns; restore_dns` });
+  assert.equal(fs.readFileSync(calls, 'utf8'), '-setdnsservers Wi-Fi 1.1.1.1 8.8.8.8\n-setdnsservers Wi-Fi Empty\n');
+});

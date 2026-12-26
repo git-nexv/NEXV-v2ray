@@ -295,6 +295,6 @@ textarea { width: 100%; min-height: 150px; resize: vertical; border: 1px solid v
 
 /* macOS: native traffic lights, no custom window buttons */
 :root.mac .win-controls { display: none; }
-:root.mac .sidebar { padding-top: 40px; }
+:root.mac .sidebar { padding-top: 34px; }
 :root.mac .toolbar { padding-right: 20px; }
 :root.mac body, :root.mac .app { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }

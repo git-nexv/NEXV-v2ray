@@ -1,6 +1,6 @@
 {
   "name": "nexv-ray-client",
-  "version": "3.4.0",
+  "version": "3.4.1",
   "description": "NEXV Ray \u2014 a V2Ray/Xray client for Windows with system proxy and TUN modes",
   "main": "main.js",
   "scripts": {
@@ -113,6 +113,7 @@
     },
     "dmg": {
       "title": "NEXV Ray ${version}"
-    }
+    },
+    "afterPack": "scripts/adhoc-sign.js"
   }
 }

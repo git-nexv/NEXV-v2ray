@@ -59,7 +59,7 @@ function createWindow() {
     title: APP_NAME,
     icon: asset('icon.png'),
     show: false,
-    ...(isMac ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 18 }, vibrancy: 'sidebar', visualEffectState: 'active' } : { frame: false, transparent: rounded }),
+    ...(isMac ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 14 }, vibrancy: 'sidebar', visualEffectState: 'active' } : { frame: false, transparent: rounded }),
     resizable: true,
     backgroundColor: rounded || isMac ? '#00000000' : (nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f7f7f8'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
-const { MacSystem, HELPER_SCRIPT, installScript } = require('../lib/mac');
+const { MacSystem, hotspotInfo, HELPER_SCRIPT, installScript } = require('../lib/mac');
 
 const posix = { skip: process.platform === 'win32' };
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nexv-'));
@@ -42,4 +42,12 @@ test('mac TUN asks for the password only when the helper is not installed', posi
   const opts = { socksPort: 10808, bypassIps: ['1.2.3.4'], route: { gw: '192.168.1.1' } };
   for (let i = 0; i < 3; i++) { await sys.startTun(opts); await sys.stopTun(); }
   assert.equal(prompts, 1);
+});
+
+test('mac hotspot reports Internet Sharing address, else the LAN address', () => {
+  const lan = { en0: [{ family: 'IPv4', address: '192.168.1.20', internal: false }] };
+  const off = hotspotInfo(lan);
+  assert.deepEqual([off.sharing, off.ip], [false, '192.168.1.20']);
+  const on = hotspotInfo({ ...lan, bridge100: [{ family: 'IPv4', address: '192.168.2.1', internal: false }] });
+  assert.deepEqual([on.sharing, on.ip], [true, '192.168.2.1']);
 });

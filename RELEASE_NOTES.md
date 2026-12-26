@@ -1,11 +1,12 @@
-# NEXV Ray 3.4.2
+# NEXV Ray 3.5.0
 
 **Downloads**
-- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.4.2.exe`
-- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.4.2-mac-arm64.zip`
-- **Mac with Intel:** `NEXV-Ray-3.4.2-mac-x64.zip`
+- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.0.exe`
+- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.0-mac-arm64.zip`
+- **Mac with Intel:** `NEXV-Ray-3.5.0-mac-x64.zip`
 
 ### What's new
+- macOS: new Hotspot section in Settings. It shares the NEXV Ray proxy with other devices and helps you turn on macOS Internet Sharing.
 - macOS: TUN mode asks for your password only once, the first time you use it (and again only if an update changes the TUN helper).
 - To remove the TUN helper: `sudo rm -rf /Library/NEXVRay /etc/sudoers.d/nexv-ray`
 

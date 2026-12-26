@@ -15,6 +15,7 @@ A V2Ray / Xray client for Windows with a clean, macOS-style interface. Import sh
 - **Subscriptions** with data usage and expiry (from the `subscription-userinfo` header), provider name, manual and automatic updates.
 - **Routing**: Global, Bypass Iran (geosite/geoip), or Direct, plus custom Direct / Proxy / Block rules and ad blocking.
 - **Hotspot:** Settings → Hotspot turns on Windows Mobile Hotspot, configures Windows Internet Connection Sharing, and opens the local proxy to devices on it. In TUN mode the tunnel is shared with the hotspot through two independent paths (ICS on the tunnel adapter, and Mobile Hotspot's own NAT re-anchored to the tunnel profile), so devices on the hotspot use the VPN automatically; in System Proxy / Manual mode, set the address it shows as the proxy on each device.
+- **Hotspot on macOS:** Settings → Hotspot opens the local proxy to other devices and shows the address to use. A Wi-Fi hotspot needs macOS Internet Sharing (System Settings), with the Mac's internet coming from Ethernet or USB.
 - Import from the clipboard (`Ctrl+V`), from a file, or through `nexv://import/<link>` links.
 - TCP latency test for every server, notification-area menu, launch at login, light/dark themes and Mica on Windows 11.
 

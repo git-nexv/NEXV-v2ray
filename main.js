@@ -12,7 +12,7 @@ const { Store, newId } = require('./lib/store');
 const { parseMany, parseUserInfo } = require('./lib/parser');
 const { buildConfig, buildTestConfig } = require('./lib/xray-config');
 const { WindowsSystem } = require('./lib/windows');
-const { MacSystem } = require('./lib/mac');
+const { MacSystem, hotspotInfo: macHotspotInfo } = require('./lib/mac');
 const isMac = process.platform === 'darwin';
 
 const APP_NAME = 'NEXV Ray';
@@ -562,7 +562,11 @@ async function setHotspot(on) {
   try {
     hotspotInfo = await sys.hotspot(on ? 'start' : 'stop', on && store.settings.mode === 'tun' && status.state === 'connected' ? 'tun' : 'auto');
     if (on) {
-      log(`Hotspot on: ${hotspotInfo.ssid}`);
+      log(isMac ? 'Hotspot sharing on: the local proxy is open to other devices' : `Hotspot on: ${hotspotInfo.ssid}`);
+      if (isMac) {
+        watchMacHotspot();
+        if (!hotspotInfo.sharing) openSharingSettings();
+      }
       await shareHotspotIcs(store.settings.mode === 'tun' && status.state === 'connected').catch(e => log(`Hotspot ICS: ${e.message}`, 'error'));
     } else {
       // Best-effort cleanup: IP forwarding on the hotspot adapter, then the ICS share
@@ -593,6 +597,19 @@ async function setHotspot(on) {
   } else {
     broadcast();
   }
+}
+
+const openSharingSettings = () => shell.openExternal('x-apple.systempreferences:com.apple.Sharing-Settings.extension');
+
+// The user switches Internet Sharing on and off in System Settings, so keep the shown address current.
+let macHotspotTimer = null;
+function watchMacHotspot() {
+  clearInterval(macHotspotTimer);
+  macHotspotTimer = setInterval(() => {
+    if (!store.settings.hotspot) { clearInterval(macHotspotTimer); return; }
+    const next = macHotspotInfo();
+    if (JSON.stringify(next) !== JSON.stringify(hotspotInfo)) { hotspotInfo = next; broadcast(); }
+  }, 3000);
 }
 
 async function updateSettings(patch) {
@@ -726,6 +743,7 @@ const handlers = {
   },
   'subs:copy': (_e, id) => { const s = store.subscriptions.find(x => x.id === id); if (s) clipboard.writeText(s.url); },
   'settings:update': (_e, patch) => updateSettings(patch),
+  'app:openSharing': () => { if (isMac) openSharingSettings(); },
   'app:openExternal': (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); },
   'app:openData': () => shell.openPath(app.getPath('userData')),
   'win:minimize': () => win?.minimize(),
@@ -784,7 +802,7 @@ app.on('before-quit', event => {
   quitting = true;
   if (core || store?.data.state.systemProxySet || store?.data.state.tunActive || store?.data.state.killSwitch || sys?.ctrl || hotspotInfo?.state === 'On') {
     event.preventDefault();
-    disconnect(true).catch(() => {}).then(() => hotspotInfo?.state === 'On' && store.settings.hotspot ? sys.hotspot('stop').catch(() => {}) : null).finally(() => sys.quit().finally(() => { core = null; store.data.state = {}; store.save(); sys.ctrl = null; app.quit(); }));
+    disconnect(true).catch(() => {}).then(() => hotspotInfo?.state === 'On' && store.settings.hotspot ? sys.hotspot('stop').catch(() => {}) : null).finally(() => sys.quit().finally(() => { core = null; hotspotInfo = null; clearInterval(macHotspotTimer); store.data.state = {}; store.save(); sys.ctrl = null; app.quit(); }));
   }
 });
 app.on('window-all-closed', () => { if (!tray) app.quit(); });

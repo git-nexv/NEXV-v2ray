@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('nexv', {
   deleteSub: id => call('subs:delete', id),
   copySub: id => call('subs:copy', id),
   updateSettings: patch => call('settings:update', patch),
+  openSharing: () => call('app:openSharing'),
   openExternal: url => call('app:openExternal', url),
   openData: () => call('app:openData'),
   copy: text => call('app:copy', text),

@@ -431,6 +431,17 @@ function hotspotDetails(hs) {
   }
   return `<div class="hotspot-info">${rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}<span></span><small>${esc(note)} · IP shown is this PC on the hotspot network.</small></div>`;
 }
+function macHotspotDetails(hs) {
+  if (!S.settings.hotspot || !hs || hs.state !== 'On') return '';
+  const connected = S.status.state === 'connected';
+  const rows = [['Internet Sharing', hs.sharing ? 'On' : 'Off']];
+  if (connected && hs.ip) rows.push(['Proxy for devices', `${hs.ip}:${S.settings.httpPort} (HTTP) · ${hs.ip}:${S.settings.socksPort} (SOCKS5)`]);
+  let note = 'Connect to a server first, then set the proxy shown here on each device.';
+  if (connected && S.status.mode === 'tun' && hs.sharing) note = 'Devices joined to this Mac’s hotspot follow the TUN tunnel. If one does not, set the proxy above on it.';
+  else if (connected) note = 'Set this proxy in the Wi-Fi settings of each device.';
+  if (!hs.sharing) note += ' Without Internet Sharing, devices on the same Wi-Fi as this Mac can use the proxy too.';
+  return `<div class="hotspot-info">${rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}<span></span><small>${esc(note)} Anyone on the same network can use this proxy while sharing is on.</small></div>`;
+}
 function renderSettings() {
   const root = $('#settingsBody');
   if (root.contains(document.activeElement) && document.activeElement.matches('input[type=text],input[type=number]')) return;
@@ -443,7 +454,13 @@ function renderSettings() {
       ${switchField('connectOnLaunch', 'Connect on launch', 'Connect to the selected server when the app opens')}
     </div>
     <p class="hint">System Proxy covers browsers and most apps. TUN routes every app, including games and terminals, ${params.get('platform') === 'darwin' ? 'and asks for your password only the first time.' : 'and asks for administrator permission.'}</p>
-    ${params.get('platform') === 'darwin' ? '' : `    <h4>Hotspot</h4>
+    ${params.get('platform') === 'darwin' ? `    <h4>Hotspot</h4>
+    <div class="group-card card">
+      ${switchField('hotspot', 'Share this Mac’s connection', 'Lets phones and other devices use NEXV Ray through this Mac')}
+      ${macHotspotDetails(hs)}
+      <div class="field"><div class="field-text"><b>Wi-Fi hotspot</b><small>Turn on Internet Sharing in System Settings. To share over Wi-Fi, this Mac needs its internet from Ethernet or USB.</small></div><button class="btn" id="openSharing">Open Sharing Settings</button></div>
+    </div>
+` : `    <h4>Hotspot</h4>
     <div class="group-card card">
       ${switchField('hotspot', 'Share this PC’s internet', hs && /ing$/.test(hs.state) ? `${hs.state}…` : 'Turns on Windows Mobile Hotspot. While NEXV Ray is connected, the hotspot is shared through the VPN.', { disabled: hs && /ing$/.test(hs.state) })}
       ${hotspotDetails(hs)}
@@ -477,6 +494,7 @@ function renderSettings() {
     </div>`;
   bindForm(root);
   $('#openData').onclick = () => api.openData();
+  if ($('#openSharing')) $('#openSharing').onclick = () => api.openSharing();
   bindUpdate();
   if (!coreVersion) api.coreVersion().then(v => { coreVersion = v; const el = $('#coreVersion'); if (el) el.textContent = v; });
 }

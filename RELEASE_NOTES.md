@@ -1,12 +1,12 @@
-# NEXV Ray 3.5.3
+# NEXV Ray 3.5.4
 
 **Downloads**
-- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.3.exe`
-- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.3-mac-arm64.zip`
-- **Mac with Intel:** `NEXV-Ray-3.5.3-mac-x64.zip`
+- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.4.exe`
+- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.4-mac-arm64.zip`
+- **Mac with Intel:** `NEXV-Ray-3.5.4-mac-x64.zip`
 
 ### What's new
-Mac updates now verify the downloaded ZIP and replace the running app after it quits. If macOS rejects the launch request, the updater restores the previous app.
+Mac: translucent sidebar, rounded controls and a graphite finish. Choose Graphite, Ice blue, Jade or Violet under Settings → General → Glass tint. Adjust Transparency there too. For a charcoal background choose Dark under Appearance.
 
 ### Upgrading from 3.5.2 or earlier
 Quit NEXV Ray from the tray, unzip the download, then drag NEXV Ray into Applications and choose **Replace**. Starting with 3.5.3, use **Restart & Update** for future releases.

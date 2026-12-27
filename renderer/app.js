@@ -477,6 +477,8 @@ function renderSettings() {
     <h4>General</h4>
     <div class="group-card card">
       ${selectField('theme', 'Appearance', '', [['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']])}
+      ${IS_MAC ? selectField('glassTint', 'Glass tint', '', [['graphite','Graphite'],['ice','Ice blue'],['jade','Jade'],['violet','Violet']]) +
+        selectField('glassDepth', 'Transparency', '', [['clear','Clear'],['balanced','Balanced'],['solid','Opaque']]) : ''}
       ${switchField('launchAtLogin', 'Launch at login', 'Start minimized in the notification area')}
       ${switchField('closeToTray', 'Keep running in the notification area', 'Closing the window keeps the connection active')}
       ${switchField('autoUpdateSubs', 'Update subscriptions automatically', 'Refresh subscriptions older than 12 hours on launch')}
@@ -566,6 +568,10 @@ api.onLog(entry => {
 
 // ---------------------------------------------------------------- state wiring
 function applyTheme() {
+  if (IS_MAC) {
+    document.documentElement.dataset.tint = S?.settings.glassTint || 'graphite';
+    document.documentElement.dataset.depth = S?.settings.glassDepth || 'balanced';
+  }
   const t = S?.settings.theme || 'system';
   const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
@@ -608,7 +614,16 @@ document.addEventListener('keydown', e => {
 
 if (params.get('rounded') === '1') document.documentElement.classList.add('rounded');
 const IS_MAC = params.get('platform') === 'darwin';
-if (IS_MAC) document.documentElement.classList.add('mac');
+if (IS_MAC) {
+  document.documentElement.classList.add('mac');
+  const lens = $('#power');
+  lens.addEventListener('pointermove', e => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = lens.getBoundingClientRect();
+    lens.style.setProperty('--shine', (e.clientX - rect.left) / rect.width * 60 + 20 + '%');
+  });
+  lens.addEventListener('pointerleave', () => lens.style.removeProperty('--shine'));
+}
 function setMaximized(max) {
   document.documentElement.classList.toggle('maximized', !!max);
   const b = $('#winMax');

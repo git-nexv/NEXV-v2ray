@@ -342,3 +342,113 @@ textarea { width: 100%; min-height: 150px; resize: vertical; border: 1px solid v
   .power-core { width: 98px; height: 98px; }
   .home-status { margin-bottom: 12px; }
 }
+
+/* Let the native macOS vibrancy layer show through the renderer. */
+:root.mac {
+  --tint: 216 218 222;
+  --veil: .74;
+  --base: 248 248 249;
+  --surface: 255 255 255;
+  --edge: #00000012;
+  --glint: #ffffffc9;
+  --plate: .61;
+  --accent: #326b9d;
+  --text-2: #44474d;
+  --text-3: #585b61;
+  --radius: 19px;
+  --shadow: inset 0 1px 0 var(--glint), inset 0 0 0 1px var(--edge), 0 4px 14px #00000008;
+  --card: rgb(var(--surface) / var(--plate));
+  --card-hover: rgb(var(--surface) / .86);
+  --field: rgb(var(--base) / .76);
+  color-scheme: light;
+}
+:root.mac.dark {
+  color-scheme: dark;
+  --tint: 32 32 32;
+  --base: 9 9 9;
+  --surface: 39 39 39;
+  --edge: #ffffff10;
+  --glint: #ffffff19;
+  --accent: #9acffb;
+  --text: #f5f5f5;
+  --text-2: #cdcdcf;
+  --text-3: #b1b1b4;
+  --line: #ffffff1a;
+  --seg: #ffffff0f;
+  --seg-active: #ffffff21;
+}
+:root.mac[data-tint=ice] { --tint: 56 142 224; }
+:root.mac[data-tint=jade] { --tint: 30 157 136; }
+:root.mac[data-tint=violet] { --tint: 144 99 206; }
+:root.mac[data-depth=clear] { --veil: .54; --plate: .48; }
+:root.mac[data-depth=solid] { --veil: 1; --plate: 1; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root.mac[data-depth] { --veil: 1; --plate: 1; }
+}
+:root.mac body { background: rgb(var(--base) / var(--veil)); }
+.mac .app {
+  background: linear-gradient(135deg, rgb(var(--tint) / .16), rgb(var(--tint) / .035) 68%);
+  padding: 5px 0 7px 7px;
+}
+.mac .content { background: transparent; }
+.mac .sidebar {
+  border: 0;
+  border-radius: 13px;
+  background: linear-gradient(155deg, rgb(var(--tint) / .09), transparent 55%), var(--card);
+  box-shadow: var(--shadow);
+  padding-inline: 8px;
+}
+.mac .sidebar-top { height: 24px; }
+.mac .sidebar-foot { padding: 11px 12px; border-radius: 19px; background: var(--seg); box-shadow: var(--shadow); }
+.mac nav { gap: 4px; }
+.mac nav button { height: 38px; border-radius: 22px; }
+.mac nav button .ico, .mac nav button.active .ico { color: var(--text); }
+.mac nav button.active, .mac .segmented button.active {
+  color: var(--text);
+  background: linear-gradient(120deg, rgb(var(--tint) / .16), transparent), var(--seg-active);
+  box-shadow: var(--shadow);
+}
+.mac nav button.active em { color: var(--text-2); }
+.mac .toolbar { position: relative; padding-inline: 16px; height: 54px; }
+.mac .toolbar h1 { position: absolute; left: 50%; transform: translateX(-50%); font-size: 15px; letter-spacing: 0; }
+.mac .toolbar-actions:not(:empty) { background: var(--card); padding: 4px; border-radius: 24px; box-shadow: var(--shadow); }
+.mac .toolbar-actions .btn { background: transparent; box-shadow: none; }
+.mac .toolbar-actions button:hover { background: var(--seg); }
+.mac .btn, .mac .icon-btn, .mac .segmented, .mac .segmented button, .mac .search-wrap input { border-radius: 30px; }
+.mac .segmented { padding: 3px; box-shadow: inset 0 0 0 1px var(--edge); }
+.mac .search-wrap input { background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.mac .form h4 { text-transform: none; font-size: 13px; letter-spacing: 0; margin: 20px 14px 7px; }
+.mac .form h4:first-child { margin-top: 3px; }
+.mac .field { min-height: 48px; padding-inline: 16px; }
+.mac .field input, .mac .field select { border-radius: 10px; }
+.mac .field-text b { font-size: 13.5px; font-weight: 500; }
+.mac .switch i { background: #80808075; box-shadow: inset 0 1px 3px #0002; }
+.mac .switch input:checked + i { background: #73767b; }
+.mac.dark .switch input:checked + i { background: #999b9e; }
+.mac .switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mac .menu, .mac .modal { background: rgb(var(--surface) / .93); border-radius: 17px; }
+.mac :is(.menu,.modal,.toolbar-actions,.sidebar-foot,.segmented,.power-core) { backdrop-filter: blur(18px) saturate(135%); }
+.mac.dark .btn.primary { color: #102331; }
+.mac .power:not(.connecting) .power-ring { padding: 1.5px; background: linear-gradient(155deg, #ffffff80, #8883 44%, #8882 66%, #ffffff50); -webkit-mask: radial-gradient(farthest-side,transparent calc(100% - 2px),black calc(100% - 1px)); }
+.mac .power.connected .power-ring { background: var(--green); }
+:root.mac .power .power-core {
+  color: var(--text);
+  background: radial-gradient(ellipse 66% 40% at var(--shine,32%) 0%, #ffffff35, transparent),
+    linear-gradient(148deg, rgb(var(--tint) / .22), transparent 64%), var(--card);
+  box-shadow: inset 0 1px 1px #ffffff61, inset 0 -2px 6px #ffffff12, inset 0 0 0 1px var(--edge), 0 12px 26px #0002;
+}
+.mac .power.connected .power-core { color: var(--green); background-color: var(--green-soft); }
+.mac .power-core .ico { stroke-width: 1.6; }
+@media (max-width: 700px) {
+  .mac .toolbar h1 { position: static; transform: none; }
+  .mac .field select { min-width: 120px; }
+}
+.mac.dark .menu button:hover { color: #102331; }
+.mac .page::-webkit-scrollbar-thumb { background-color: var(--line-strong); }
+.mac .page::-webkit-scrollbar-thumb:hover { background-color: var(--text-3); }
+.mac .power:disabled { opacity: .8; }
+@media (max-width: 700px) {
+  .mac .power { width: 126px; height: 126px; margin: 0 0 10px; }
+  .mac .power-core { width: 100px; height: 100px; }
+  .mac .home-status { margin-bottom: 12px; }
+}

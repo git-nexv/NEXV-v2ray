@@ -404,12 +404,12 @@ function updateFieldHtml() {
     checking: 'Checking for updates…',
     latest: 'You have the latest version',
     downloading: `Downloading ${esc(u.version)}… ${Math.round((u.progress || 0) * 100)}%`,
-    ready: `Version ${esc(u.version)} is ready. ${IS_MAC ? 'Restart to replace the current app.' : 'Restart NEXV Ray to install it.'}`,
+    ready: u.manual ? "Drag the selected app to Applications and choose Replace." : `Version ${esc(u.version)} is ready. ${IS_MAC ? 'Restart to replace the current app.' : 'Restart NEXV Ray to install it.'}`,
     installing: 'Installing…',
     error: `Update failed: ${esc(u.error)}`
   }[u.state];
   const bar = u.state === 'downloading' ? `<span class="usage-bar" style="margin-top:6px;display:block"><i style="width:${((u.progress || 0) * 100).toFixed(1)}%"></i></span>` : '';
-  const btn = u.state === 'ready' ? `<button class="btn primary" id="updateBtn">${icon('refresh')}Restart &amp; Update</button>`
+  const btn = u.state === 'ready' ? `<button class="btn primary" id="updateBtn">${icon('refresh')}${u.manual ? 'Open Finder &amp; Quit' : 'Restart &amp; Update'}</button>`
     : `<button class="btn" id="updateBtn" ${['checking', 'downloading', 'installing'].includes(u.state) ? 'disabled' : ''}>${icon('refresh')}Update</button>`;
   return `<div class="field-text"><b>Software update</b><small>${text}</small>${bar}</div>${btn}`;
 }

@@ -32,6 +32,7 @@ let statsTimer = null;
 let activeRoute = null;   // physical default route while TUN is on
 let hotspotInfo = null;
 const REPO = 'git-nexv/NEXV-v2ray';
+let manualBundle;
 const update = { state: 'idle', version: null, progress: 0, error: '', file: null, notes: '' };
 const logs = [];
 const status = { state: 'disconnected', profileId: null, mode: null, since: null, error: '', socks: null, http: null };
@@ -758,9 +759,24 @@ const handlers = {
       if (!app.isPackaged) throw Error('Updates require an installed app.');
       setUpdate({ state: 'installing' });
       try {
-        await require('./lib/mac-update').install(update.file, update.digest, update.version);
+        if (!manualBundle || !fs.existsSync(manualBundle)) {
+          manualBundle = await require('./lib/mac-update').install(update.file, update.digest, update.version);
+        }
+        if (manualBundle) {
+          setUpdate({ state: 'ready', manual: true });
+          const result = await dialog.showMessageBox({
+            type: 'info', buttons: ['Open Finder & Quit', 'Cancel'], cancelId: 1,
+            message: 'Install NEXV Ray ' + update.version + ' in Applications',
+            detail: 'The current copy cannot be replaced here. NEXV Ray will quit and disconnect. Drag the selected app into Applications, choose Replace, then open it from Applications.'
+          });
+          if (result.response !== 0) return;
+          const error = await shell.openPath('/Applications');
+          if (error) throw Error(error);
+          shell.showItemInFolder(manualBundle);
+        }
       } catch (e) {
-        setUpdate({ state: 'error', error: e.message });
+        if (manualBundle) setUpdate({ state: 'ready', manual: true });
+        else setUpdate({ state: 'error', error: e.message });
         throw e;
       }
     }

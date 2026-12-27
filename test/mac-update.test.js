@@ -35,3 +35,15 @@ for (const mode of ['success','missing','rejected']) {
     assert.equal(fs.existsSync(path.join(stage,'previous.app')), false);
   });
 }
+
+test('use Finder for downloaded, mounted and translocated copies', () => {
+  const { installed } = require('../lib/mac-update');
+  for (const root of ['/Users/example/Downloads','/Volumes/Disk','/private/var/AppTranslocation/id/d']) {
+    assert.equal(installed(path.join(root, 'NEXV Ray.app')), false);
+  }
+});
+test('manual installation still rejects an invalid checksum', async t => {
+  const file = path.join(fixture(t), 'bad.zip');
+  fs.writeFileSync(file, 'invalid');
+  await assert.rejects(require('../lib/mac-update').prepare(file, 'sha256:wrong', '3.5.5', '/Volumes/Disk/NEXV Ray.app'), /checksum/);
+});

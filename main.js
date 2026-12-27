@@ -649,17 +649,18 @@ function setUpdate(patch) { Object.assign(update, patch); send('update', { ...up
 
 async function checkAndDownloadUpdate() {
   if (update.state === 'checking' || update.state === 'downloading') return update;
-  if (update.state === 'ready') return update;
+  if (['ready', 'installing'].includes(update.state)) return update;
   setUpdate({ state: 'checking', error: '', progress: 0 });
   try {
     const res = await enet.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'NEXV-Ray', Accept: 'application/vnd.github+json' }, cache: 'no-store' });
     if (!res.ok) throw Error(`GitHub answered ${res.status}.`);
     const rel = await res.json();
     if (!newer(rel.tag_name, app.getVersion())) { setUpdate({ state: 'latest', version: app.getVersion() }); return update; }
-    const asset = (rel.assets || []).find(a => isMac ? new RegExp(`mac-${process.arch}\\.(dmg|zip)$`, 'i').test(a.name) : /\.exe$/i.test(a.name));
+    const asset = (rel.assets || []).find(a => isMac ? new RegExp(`mac-${process.arch}\\.zip$`, 'i').test(a.name) : /\.exe$/i.test(a.name));
     if (!asset) throw Error('The new release has no installer yet. Try again in a few minutes.');
     const version = String(rel.tag_name).replace(/^v/, '');
-    setUpdate({ state: 'downloading', version, notes: rel.body || '' });
+    if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Invalid release version.');
+    setUpdate({ state: 'downloading', version, digest: asset.digest, notes: rel.body || '' });
     const file = path.join(app.getPath('temp'), isMac ? `NEXV-Ray-${version}-mac-${process.arch}${path.extname(asset.name)}` : `NEXV-Ray-Setup-${version}.exe`);
     const dl = await enet.fetch(asset.browser_download_url, { headers: { 'User-Agent': 'NEXV-Ray' }, cache: 'no-store' });
     if (!dl.ok || !dl.body) throw Error(`Download failed (${dl.status}).`);
@@ -678,7 +679,7 @@ async function checkAndDownloadUpdate() {
     if (asset.size && got !== asset.size) throw Error('The download was incomplete. Try again.');
     fs.renameSync(`${file}.part`, file);
     setUpdate({ state: 'ready', progress: 1, file });
-    log(isMac ? `Update ${version} downloaded. Press Restart & Update, then drag NEXV Ray into Applications.` : `Update ${version} downloaded; it installs when NEXV Ray restarts.`);
+    log(isMac ? `Update ${version} downloaded. Press Restart & Update to replace this app.` : `Update ${version} downloaded; it installs when NEXV Ray restarts.`);
   } catch (e) {
     setUpdate({ state: 'error', error: e.message });
   }
@@ -753,7 +754,16 @@ const handlers = {
   'update:check': () => checkAndDownloadUpdate().then(u => ({ ...u, file: undefined })),
   'update:install': async () => {
     if (update.state !== 'ready') throw Error('No update is ready.');
-    if (isMac) { await shell.openPath(update.file); quitting = true; app.quit(); return; }
+    if (isMac) {
+      if (!app.isPackaged) throw Error('Updates require an installed app.');
+      setUpdate({ state: 'installing' });
+      try {
+        await require('./lib/mac-update').install(update.file, update.digest, update.version);
+      } catch (e) {
+        setUpdate({ state: 'error', error: e.message });
+        throw e;
+      }
+    }
     quitting = true; app.quit();
   },
   'app:coreVersion': () => new Promise(resolve => {

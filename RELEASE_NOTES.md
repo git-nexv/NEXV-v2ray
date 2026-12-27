@@ -1,16 +1,15 @@
-# NEXV Ray 3.5.2
+# NEXV Ray 3.5.3
 
 **Downloads**
-- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.2.exe`
-- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.2-mac-arm64.zip`
-- **Mac with Intel:** `NEXV-Ray-3.5.2-mac-x64.zip`
+- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.3.exe`
+- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.3-mac-arm64.zip`
+- **Mac with Intel:** `NEXV-Ray-3.5.3-mac-x64.zip`
 
 ### What's new
-- Darker surfaces, native Mac window controls and a compact layout for split screen.
-- Menus stay inside the window and close when resizing.
-- Personal Hotspot on macOS lets you copy the proxy address. Enable Internet Sharing in System Settings and configure the proxy on each device.
-- TUN verifies setup after authorization and avoids repeated prompts if verification fails. First use or a changed helper may require administrator approval.
-- To remove the TUN helper: `sudo rm -rf /Library/NEXVRay /etc/sudoers.d/nexv-ray`
+Mac updates now verify the downloaded ZIP and replace the running app after it quits. If macOS rejects the launch request, the updater restores the previous app.
+
+### Upgrading from 3.5.2 or earlier
+Quit NEXV Ray from the tray, unzip the download, then drag NEXV Ray into Applications and choose **Replace**. Starting with 3.5.3, use **Restart & Update** for future releases.
 
 ### Opening the Mac app the first time
 1. Double-click the zip and drag **NEXV Ray** into **Applications**.

@@ -79,7 +79,7 @@ function openMenu(anchor, items) {
   const r = anchor.getBoundingClientRect();
   const mw = menu.offsetWidth, mh = menu.offsetHeight;
   menu.style.left = `${Math.max(8, Math.min(r.right - mw, innerWidth - mw - 8))}px`;
-  menu.style.top = `${r.bottom + mh + 6 > innerHeight ? r.top - mh - 6 : r.bottom + 6}px`;
+  menu.style.top = `${Math.max(8, Math.min(innerHeight - mh - 8, r.bottom + mh + 6 > innerHeight ? r.top - mh - 6 : r.bottom + 6))}px`;
   anchor.classList.add('open');
   menu._anchor = anchor;
 }
@@ -88,6 +88,8 @@ function closeMenu() {
   menu.hidden = true;
   menu._anchor?.classList.remove('open');
 }
+window.addEventListener('resize', closeMenu);
+document.querySelectorAll('.page').forEach(p => p.addEventListener('scroll', closeMenu));
 document.addEventListener('mousedown', e => { if (!$('#menu').hidden && !e.target.closest('#menu')) closeMenu(); });
 
 function modal({ title, text = '', value = '', placeholder = '', multiline = false, ok = 'OK', submit }) {
@@ -152,7 +154,7 @@ function go(p) {
   renderToolbar();
   if (p === 'logs') loadLogs();
 }
-$$('#nav button').forEach(b => { b.onclick = () => go(b.dataset.page); });
+$$('#nav button').forEach(b => { b.title = b.textContent.trim(); b.onclick = () => go(b.dataset.page); });
 
 function renderToolbar() {
   const bar = $('#toolbarActions');
@@ -402,12 +404,12 @@ function updateFieldHtml() {
     checking: 'Checking for updates…',
     latest: 'You have the latest version',
     downloading: `Downloading ${esc(u.version)}… ${Math.round((u.progress || 0) * 100)}%`,
-    ready: `Version ${esc(u.version)} is ready. Restart NEXV Ray to install it.`,
+    ready: `Version ${esc(u.version)} is ready. ${IS_MAC ? 'Open the ZIP and move NEXV Ray to Applications.' : 'Restart NEXV Ray to install it.'}`,
     installing: 'Installing…',
     error: `Update failed: ${esc(u.error)}`
   }[u.state];
   const bar = u.state === 'downloading' ? `<span class="usage-bar" style="margin-top:6px;display:block"><i style="width:${((u.progress || 0) * 100).toFixed(1)}%"></i></span>` : '';
-  const btn = u.state === 'ready' ? `<button class="btn primary" id="updateBtn">${icon('refresh')}Restart &amp; Update</button>`
+  const btn = u.state === 'ready' ? `<button class="btn primary" id="updateBtn">${icon('refresh')}${IS_MAC ? 'Open ZIP' : 'Restart &amp; Update'}</button>`
     : `<button class="btn" id="updateBtn" ${u.state === 'checking' || u.state === 'downloading' ? 'disabled' : ''}>${icon('refresh')}Update</button>`;
   return `<div class="field-text"><b>Software update</b><small>${text}</small>${bar}</div>${btn}`;
 }
@@ -437,8 +439,7 @@ function macHotspotDetails(hs) {
   const rows = [['Internet Sharing', hs.sharing ? 'On' : 'Off']];
   if (connected && hs.ip) rows.push(['Proxy for devices', `${hs.ip}:${S.settings.httpPort} (HTTP) · ${hs.ip}:${S.settings.socksPort} (SOCKS5)`]);
   let note = 'Connect to a server first, then set the proxy shown here on each device.';
-  if (connected && S.status.mode === 'tun' && hs.sharing) note = 'Devices joined to this Mac’s hotspot follow the TUN tunnel. If one does not, set the proxy above on it.';
-  else if (connected) note = 'Set this proxy in the Wi-Fi settings of each device.';
+  if (connected) note = hs.ip ? 'Set the HTTP proxy on each device. Only apps using the proxy will use NEXV Ray.' : 'Join a network or turn on Internet Sharing to get a proxy address.';
   if (!hs.sharing) note += ' Without Internet Sharing, devices on the same Wi-Fi as this Mac can use the proxy too.';
   return `<div class="hotspot-info">${rows.map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}<span></span><small>${esc(note)} Anyone on the same network can use this proxy while sharing is on.</small></div>`;
 }
@@ -454,10 +455,11 @@ function renderSettings() {
       ${switchField('connectOnLaunch', 'Connect on launch', 'Connect to the selected server when the app opens')}
     </div>
     <p class="hint">System Proxy covers browsers and most apps. TUN routes every app, including games and terminals, ${params.get('platform') === 'darwin' ? 'and asks for your password only the first time.' : 'and asks for administrator permission.'}</p>
-    ${params.get('platform') === 'darwin' ? `    <h4>Hotspot</h4>
+    ${params.get('platform') === 'darwin' ? `    <h4>Personal Hotspot</h4>
     <div class="group-card card">
-      ${switchField('hotspot', 'Share this Mac’s connection', 'Lets phones and other devices use NEXV Ray through this Mac')}
+      ${switchField('hotspot', 'Share proxy on this network', 'Any device on this network can use the proxy. Enable only on a trusted network.')}
       ${macHotspotDetails(hs)}
+      ${S.settings.hotspot && hs?.ip && S.status.state === 'connected' ? '<div class="field"><button class="btn" id="copyProxy">Copy HTTP address</button></div>' : ''}
       <div class="field"><div class="field-text"><b>Wi-Fi hotspot</b><small>Turn on Internet Sharing in System Settings. To share over Wi-Fi, this Mac needs its internet from Ethernet or USB.</small></div><button class="btn" id="openSharing">Open Sharing Settings</button></div>
     </div>
 ` : `    <h4>Hotspot</h4>
@@ -474,7 +476,7 @@ function renderSettings() {
     </div>
     <h4>General</h4>
     <div class="group-card card">
-      ${selectField('theme', 'Appearance', '', [['system', 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']])}
+      ${selectField('theme', 'Appearance', '', [['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']])}
       ${switchField('launchAtLogin', 'Launch at login', 'Start minimized in the notification area')}
       ${switchField('closeToTray', 'Keep running in the notification area', 'Closing the window keeps the connection active')}
       ${switchField('autoUpdateSubs', 'Update subscriptions automatically', 'Refresh subscriptions older than 12 hours on launch')}
@@ -489,11 +491,12 @@ function renderSettings() {
     <div class="group-card card">
       <div class="field"><div class="field-text"><b>NEXV Ray</b><small>Version ${esc(S.version)}</small></div></div>
       <div class="field" id="updateField">${updateFieldHtml()}</div>
-      ${switchField('autoUpdate', 'Download updates automatically', 'Checks GitHub on launch; the update installs the next time NEXV Ray restarts')}
+      ${switchField('autoUpdate', 'Download updates automatically', 'Checks GitHub and downloads new versions on launch')}
       <div class="field"><div class="field-text"><b>Xray-core</b><small id="coreVersion">${esc(coreVersion || 'Checking…')}</small></div></div>
     </div>`;
   bindForm(root);
   $('#openData').onclick = () => api.openData();
+  if ($('#copyProxy')) $('#copyProxy').onclick = () => attempt(() => api.copy(hs.ip + ':' + S.settings.httpPort), 'HTTP address copied');
   if ($('#openSharing')) $('#openSharing').onclick = () => api.openSharing();
   bindUpdate();
   if (!coreVersion) api.coreVersion().then(v => { coreVersion = v; const el = $('#coreVersion'); if (el) el.textContent = v; });

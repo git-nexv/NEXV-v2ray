@@ -68,3 +68,14 @@ esac`);
   execFileSync('/bin/sh', [], { input: `PATH=${dir}:$PATH; DNS=${dir}/backup\n${functions}\nset_dns; restore_dns` });
   assert.equal(fs.readFileSync(calls, 'utf8'), '-setdnsservers Wi-Fi 1.1.1.1 8.8.8.8\n-setdnsservers Wi-Fi Empty\n');
 });
+
+test('failed helper verification does not repeat the password prompt', posix, async () => {
+  const bin = tmp();
+  fs.writeFileSync(path.join(bin, 'tun2socks'), 'binary');
+  let prompts = 0;
+  const sys = new MacSystem(bin, tmp(), { helperDir: tmp(), exec: async () => { prompts++; } });
+  const start = () => sys.startTun({});
+  await Promise.all([assert.rejects(start(), /verify/), assert.rejects(start(), /verify/)]);
+  await assert.rejects(start(), /permissions/);
+  assert.equal(prompts, 1);
+});

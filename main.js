@@ -55,11 +55,11 @@ function log(line, level = 'info') {
 function createWindow() {
   const rounded = process.platform === 'win32';
   win = new BrowserWindow({
-    width: 1020, height: 680, minWidth: 820, minHeight: 560,
+    width: 1020, height: 680, minWidth: 540, minHeight: 460,
     title: APP_NAME,
     icon: asset('icon.png'),
     show: false,
-    ...(isMac ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 14, y: 14 }, vibrancy: 'sidebar', visualEffectState: 'active' } : { frame: false, transparent: rounded }),
+    ...(isMac ? { titleBarStyle: 'hidden', vibrancy: 'sidebar', visualEffectState: 'active' } : { frame: false, transparent: rounded }),
     resizable: true,
     backgroundColor: rounded || isMac ? '#00000000' : (nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f7f7f8'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }

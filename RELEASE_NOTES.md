@@ -1,14 +1,15 @@
-# NEXV Ray 3.5.1
+# NEXV Ray 3.5.2
 
 **Downloads**
-- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.1.exe`
-- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.1-mac-arm64.zip`
-- **Mac with Intel:** `NEXV-Ray-3.5.1-mac-x64.zip`
+- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.2.exe`
+- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.2-mac-arm64.zip`
+- **Mac with Intel:** `NEXV-Ray-3.5.2-mac-x64.zip`
 
 ### What's new
-- macOS: TUN mode now uses public DNS and carries IPv6, to fix apps such as WhatsApp and Instagram. It asks for your password once more after this update.
-- macOS: new Hotspot section in Settings. It shares the NEXV Ray proxy with other devices and helps you turn on macOS Internet Sharing.
-- macOS: TUN mode asks for your password only once, the first time you use it (and again only if an update changes the TUN helper).
+- Darker surfaces, native Mac window controls and a compact layout for split screen.
+- Menus stay inside the window and close when resizing.
+- Personal Hotspot on macOS lets you copy the proxy address. Enable Internet Sharing in System Settings and configure the proxy on each device.
+- TUN verifies setup after authorization and avoids repeated prompts if verification fails. First use or a changed helper may require administrator approval.
 - To remove the TUN helper: `sudo rm -rf /Library/NEXVRay /etc/sudoers.d/nexv-ray`
 
 ### Opening the Mac app the first time

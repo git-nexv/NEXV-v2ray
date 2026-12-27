@@ -298,3 +298,47 @@ textarea { width: 100%; min-height: 150px; resize: vertical; border: 1px solid v
 :root.mac .sidebar { padding-top: 34px; }
 :root.mac .toolbar { padding-right: 20px; }
 :root.mac body, :root.mac .app { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+
+:root.dark {
+  --bg: #0c0d10;
+  --sidebar: #111216;
+  --card: #191b20;
+  --card-hover: #22252c;
+  --field: #101115;
+  --text-2: #b1b5bf;
+  --text-3: #9399a6;
+  --seg-active: #353943;
+  --shadow: inset 0 1px 0 #ffffff08, 0 0 0 1px #ffffff0f, 0 4px 14px #0002;
+}
+.dark .content { background: radial-gradient(ellipse at 50% 0%, #171b24, transparent 60%), var(--bg); }
+.dark .power:not(.connected) .power-core { background: linear-gradient(155deg,#292d36,#15171b); box-shadow: inset 0 1px 1px #ffffff24, 0 10px 24px #0006; }
+.dark nav button.active { background: var(--accent-soft); color: #b6d9ff; }
+.dark nav button.active .ico { color: #65afff; }
+:root.mac .sidebar { padding-top: 0; }
+.mac .sidebar-top { height: 30px; }
+.app { grid-template-columns: clamp(164px,21vw,220px) minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+.sidebar { min-width: 0; overflow-y: auto; }
+.menu, .modal { max-height: calc(100vh - 16px); overflow-y: auto; }
+.field-text, .hotspot-info, .home-status, .group-title, .row-text, .server-card-text { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .app { grid-template-columns: 80px minmax(0,1fr); }
+  nav button { gap: 0; height: 42px; }
+  .toolbar { padding-left: 16px; }
+  .page { padding-inline: 16px 6px; }
+  .toasts { left: calc(50% + 40px); }
+}
+@media (max-width: 700px) {
+  .presets { grid-template-columns: 1fr; }
+  .field { gap: 8px; flex-wrap: wrap; }
+  .field input[type=text], .field select { max-width: 55%; }
+  .control-row { gap: 4px; flex-direction: column; align-items: stretch; }
+  .segmented button { height: auto; min-height: 30px; }
+  .usage-bar { width: 76px; }
+  .hotspot-info { grid-template-columns: 1fr; }
+  .hotspot-info span:empty { display: none; }
+}
+@media (max-height: 660px) {
+  .power { width: 124px; height: 124px; margin: 0 0 10px; }
+  .power-core { width: 98px; height: 98px; }
+  .home-status { margin-bottom: 12px; }
+}

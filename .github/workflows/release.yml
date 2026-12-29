@@ -39,7 +39,7 @@ jobs:
         env:
           NEXV_TARGET: mac
       - run: node scripts/upscale-icon.js assets/icon.png build/icon-mac.png 1024
-      - run: npx electron-builder --mac zip --x64 --arm64 --publish never
+      - run: npx electron-builder --mac zip -c.electronVersion=43.10.1 --x64 --arm64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
@@ -67,37 +67,25 @@ jobs:
           arch=$(uname -m)
           if [ "$arch" = x86_64 ]; then arch=x64; fi
           sudo /usr/sbin/installer -pkg dist/*-mac-"$arch".pkg -target /
-          swift scripts/mac-quit-smoke.swift
+          if ! swift scripts/mac-quit-smoke.swift; then
+            ps -ax -o pid,ppid,state,comm | grep 'NEXV Ray' || true
+            sample "NEXV Ray" 1 -file "$RUNNER_TEMP/quit.txt" || true
+            head -90 "$RUNNER_TEMP/quit.txt" || true
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: NEXV-Ray-installers
           path: dist/*.pkg
           if-no-files-found: error
 
-  publish-installers:
-    needs: [release, mac-installer]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: NEXV-Ray-installers
-          path: installers
-      - name: Attach Mac packages to the matching release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(node -p "require('./package.json').version")
-          gh release upload "v$version" installers/*.pkg --clobber
-
   release:
-    needs: [windows-installer, mac-app]
+    needs: [windows-installer, mac-installer]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: NEXV-Ray-[mW]*
           path: out
           merge-multiple: true
       - id: version

@@ -47,3 +47,23 @@ test('manual installation still rejects an invalid checksum', async t => {
   fs.writeFileSync(file, 'invalid');
   await assert.rejects(require('../lib/mac-update').prepare(file, 'sha256:wrong', '3.5.5', '/Volumes/Disk/NEXV Ray.app'), /checksum/);
 });
+
+test('cleanup failure never masks the original update error', async t => {
+  const file = path.join(fixture(t), 'update.zip');
+  fs.writeFileSync(file, 'fixture');
+  const digest = 'sha256:' + require('node:crypto').createHash('sha256').update('fixture').digest('hex');
+  let stage;
+  const remove = t.mock.method(fs.promises, 'rm', async (dir, options) => {
+    stage = dir;
+    throw Object.assign(new Error('directory not empty'), { code: 'ENOTEMPTY' });
+  });
+  const failure = new Error('Cannot extract update');
+  try {
+    await assert.rejects(require('../lib/mac-update').prepare(file, digest, '3.5.9',
+      '/Volumes/Test/NEXV Ray.app', async () => { throw failure; }), e => e === failure);
+    assert.ok(remove.mock.calls[0].arguments[1].maxRetries > 0);
+  } finally {
+    remove.mock.restore();
+    if (stage) fs.rmSync(stage, { recursive: true, force: true });
+  }
+});

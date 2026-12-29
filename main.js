@@ -819,13 +819,23 @@ app.whenReady().then(async () => {
     for (const sub of stale) await updateSubscription(sub).catch(e => { sub.error = e.message; });
     if (stale.length) broadcast();
   }
-  if (store.settings.connectOnLaunch && store.data.selectedId) connect().catch(() => {});
+  if (!quitting && store.settings.connectOnLaunch && store.data.selectedId) connect().catch(() => {});
   if (store.settings.autoUpdate && app.isPackaged) setTimeout(() => checkAndDownloadUpdate(), 8000);
 });
 
 app.on('will-quit', () => { launchInstaller(); });
+const quitMac = require('./lib/mac-quit')(async () => {
+  clearInterval(macHotspotTimer);
+  try {
+    await disconnect(true);
+  } finally {
+    await sys.quit();
+  }
+}, () => app.exit(0));
+
 app.on('before-quit', event => {
   quitting = true;
+  if (isMac && sys) return quitMac(event);
   if (core || store?.data.state.systemProxySet || store?.data.state.tunActive || store?.data.state.killSwitch || sys?.ctrl || hotspotInfo?.state === 'On') {
     event.preventDefault();
     disconnect(true).catch(() => {}).then(() => hotspotInfo?.state === 'On' && store.settings.hotspot ? sys.hotspot('stop').catch(() => {}) : null).finally(() => sys.quit().finally(() => { core = null; hotspotInfo = null; clearInterval(macHotspotTimer); store.data.state = {}; store.save(); sys.ctrl = null; app.quit(); }));

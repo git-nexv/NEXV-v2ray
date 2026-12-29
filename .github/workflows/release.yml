@@ -50,7 +50,7 @@ jobs:
 
   mac-installer:
     needs: mac-app
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     permissions:
       contents: read
     steps:

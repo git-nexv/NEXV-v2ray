@@ -1,21 +1,16 @@
-# NEXV Ray 3.5.9
+# NEXV Ray 3.6.0
 
 **Downloads**
-- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.9.exe`
-- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.9-mac-arm64.zip`
-- **Mac with Intel:** `NEXV-Ray-3.5.9-mac-x64.zip`
+- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.6.0.exe`
+- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.6.0-mac-arm64.zip`
+- **Mac with Intel:** `NEXV-Ray-3.6.0-mac-x64.zip`
 
 ### What's new
-Mac updates now validate app.asar as a regular file, retry temporary folder cleanup and preserve the original installation error.
+Closing the Mac window quits by default. Enable Keep running in the menu bar to retain a connection after closing the window.
 
-### Upgrading from a copy running outside Applications
-Quit NEXV Ray, unzip the download, drag the app into Applications and choose Replace. Launch it from Applications to enable automatic replacement.
+Automatic updates check on launch and every six hours. Verified updates install on a normal quit without relaunching, or immediately with Restart & Update. The app must be in a writable Applications folder.
 
-### Opening the Mac app the first time
-1. Double-click the zip and drag **NEXV Ray** into **Applications**.
-2. Open it. When macOS says it "could not verify" the app, press **Done**.
-3. Go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway** next to NEXV Ray, then confirm.
-
-This is needed only once, because the app is not notarized by Apple.
+### Installing on Mac
+Quit all older copies. Open the extracted app and choose Install in Applications if prompted. Confirm replacement of the previous copy. Profiles and settings are stored separately. This build is not notarized by Apple.
 
 Windows SmartScreen may warn because the installer is not code-signed: choose **More info → Run anyway**.

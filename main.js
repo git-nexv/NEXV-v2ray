@@ -32,7 +32,7 @@ let statsTimer = null;
 let activeRoute = null;   // physical default route while TUN is on
 let hotspotInfo = null;
 const REPO = 'git-nexv/NEXV-v2ray';
-let manualBundle;
+let stagedUpdate;
 const update = { state: 'idle', version: null, progress: 0, error: '', file: null, notes: '' };
 const logs = [];
 const status = { state: 'disconnected', profileId: null, mode: null, since: null, error: '', socks: null, http: null };
@@ -72,7 +72,13 @@ function createWindow() {
   win.on('unmaximize', sendMax);
   win.on('close', event => {
     if (quitting) return;
-    if (store.settings.closeToTray && tray) { event.preventDefault(); win.hide(); return; }
+    if ((isMac ? store.settings.macKeepRunning : store.settings.closeToTray) && tray) { event.preventDefault(); win.hide(); return; }
+    if (isMac) {
+      // Finish the window close callback before Electron starts closing windows.
+      event.preventDefault();
+      setImmediate(() => app.quit());
+      return;
+    }
     quitting = true;
     app.quit();
   });
@@ -680,7 +686,10 @@ async function checkAndDownloadUpdate() {
     await new Promise((r, j) => out.end(e => (e ? j(e) : r())));
     if (asset.size && got !== asset.size) throw Error('The download was incomplete. Try again.');
     fs.renameSync(`${file}.part`, file);
-    setUpdate({ state: 'ready', progress: 1, file });
+    if (isMac) {
+      stagedUpdate = await require('./lib/mac-update').stageUpdate(file, asset.digest, version);
+    }
+    setUpdate({ state: 'ready', progress: 1, file, manual: !!stagedUpdate?.manual });
     log(isMac ? `Update ${version} downloaded. Press Restart & Update to replace this app.` : `Update ${version} downloaded; it installs when NEXV Ray restarts.`);
   } catch (e) {
     setUpdate({ state: 'error', error: e.message });
@@ -760,9 +769,7 @@ const handlers = {
       if (!app.isPackaged) throw Error('Updates require an installed app.');
       setUpdate({ state: 'installing' });
       try {
-        if (!manualBundle || !fs.existsSync(manualBundle)) {
-          manualBundle = await require('./lib/mac-update').install(update.file, update.digest, update.version);
-        }
+        const manualBundle = stagedUpdate.manual;
         if (manualBundle) {
           setUpdate({ state: 'ready', manual: true });
           const result = await dialog.showMessageBox({
@@ -774,9 +781,12 @@ const handlers = {
           const error = await shell.openPath('/Applications');
           if (error) throw Error(error);
           shell.showItemInFolder(manualBundle);
+        } else {
+          await stagedUpdate.apply(true);
+          stagedUpdate = null;
         }
       } catch (e) {
-        if (manualBundle) setUpdate({ state: 'ready', manual: true });
+        if (stagedUpdate?.manual) setUpdate({ state: 'ready', manual: true });
         else setUpdate({ state: 'error', error: e.message });
         throw e;
       }
@@ -801,6 +811,25 @@ app.on('second-instance', (_e, argv) => { showWindow(); handleDeepLink(argv); })
 
 app.whenReady().then(async () => {
   if (!gotLock) return;
+  if (isMac && app.isPackaged && !app.isInApplicationsFolder()) {
+    const install = dialog.showMessageBoxSync({
+      type: 'question', buttons: ['Install in Applications', 'Continue here'], cancelId: 1,
+      message: 'Install NEXV Ray on this Mac?',
+      detail: 'Move this copy to Applications and reopen it there for automatic updates. Your profiles stay in place.'
+    });
+    if (install === 0) {
+      try {
+        if (app.moveToApplicationsFolder({
+          conflictHandler: conflict => conflict === 'exists' && dialog.showMessageBoxSync({
+            buttons: ['Replace', 'Cancel'], cancelId: 1, defaultId: 1,
+            message: 'Replace the existing NEXV Ray app in Applications?'
+          }) === 0
+        })) return;
+      } catch {
+        dialog.showErrorBox('Installation failed', 'Quit other copies and move NEXV Ray to Applications in Finder.');
+      }
+    }
+  }
   app.setAppUserModelId('ir.nexv.rayclient');
   if (process.defaultApp) app.setAsDefaultProtocolClient('nexv', process.execPath, [path.resolve(process.argv[1] || '.')]);
   else app.setAsDefaultProtocolClient('nexv');
@@ -815,16 +844,29 @@ app.whenReady().then(async () => {
   createWindow();
   createTray();
   handleDeepLink(process.argv);
+  if (app.isPackaged) {
+    const check = () => {
+      if (!quitting && store.settings.autoUpdate) checkAndDownloadUpdate();
+    };
+    setTimeout(check, 8000).unref();
+    if (isMac) setInterval(check, 6 * 60 * 60 * 1000).unref();
+  }
   if (store.settings.autoUpdateSubs) {
     const stale = store.subscriptions.filter(s => Date.now() - (s.updatedAt || 0) > 12 * 3600 * 1000);
     for (const sub of stale) await updateSubscription(sub).catch(e => { sub.error = e.message; });
     if (stale.length) broadcast();
   }
   if (!quitting && store.settings.connectOnLaunch && store.data.selectedId) connect().catch(() => {});
-  if (store.settings.autoUpdate && app.isPackaged) setTimeout(() => checkAndDownloadUpdate(), 8000);
 });
 
-app.on('will-quit', () => { launchInstaller(); });
+app.on('will-quit', () => {
+  if (!isMac) return void launchInstaller();
+  if (stagedUpdate && !stagedUpdate.manual && update.state === 'ready') {
+    if (store.settings.autoUpdate) stagedUpdate.apply(false).catch(() => console.error('Update launch failed'));
+    else stagedUpdate.discard();
+    stagedUpdate = null;
+  }
+});
 const quitMac = require('./lib/mac-quit')({
   needsCleanup() {
     const state = store.data.state;
@@ -845,7 +887,10 @@ const quitMac = require('./lib/mac-quit')({
 
 app.on('before-quit', event => {
   quitting = true;
-  if (isMac && sys) return quitMac(event);
+  if (isMac) {
+    if (sys) quitMac(event);
+    return;
+  }
   if (core || store?.data.state.systemProxySet || store?.data.state.tunActive || store?.data.state.killSwitch || sys?.ctrl || hotspotInfo?.state === 'On') {
     event.preventDefault();
     disconnect(true).catch(() => {}).then(() => hotspotInfo?.state === 'On' && store.settings.hotspot ? sys.hotspot('stop').catch(() => {}) : null).finally(() => sys.quit().finally(() => { core = null; hotspotInfo = null; clearInterval(macHotspotTimer); store.data.state = {}; store.save(); sys.ctrl = null; app.quit(); }));

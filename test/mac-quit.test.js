@@ -40,3 +40,17 @@ test('stalled cleanup cannot restart quit after deadline', async () => {
   await tick();
   assert.deepEqual(calls, ['prevent', 'exit']);
 });
+
+test('idle quit has a deadline if native termination stalls', async () => {
+  const { calls, send } = simulate(() => calls.push('cleanup'), false);
+  send();
+  send();
+  await delay(150);
+  assert.deepEqual(calls, ['exit']);
+});
+
+test('legacy tray preference does not hide the Mac window by default', () => {
+  const { DEFAULT_SETTINGS } = require('../lib/store');
+  assert.equal(DEFAULT_SETTINGS.closeToTray, true);
+  assert.equal(DEFAULT_SETTINGS.macKeepRunning, false);
+});

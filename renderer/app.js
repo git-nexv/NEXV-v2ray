@@ -404,7 +404,7 @@ function updateFieldHtml() {
     checking: 'Checking for updates…',
     latest: 'You have the latest version',
     downloading: `Downloading ${esc(u.version)}… ${Math.round((u.progress || 0) * 100)}%`,
-    ready: u.manual ? "Drag the selected app to Applications and choose Replace." : `Version ${esc(u.version)} is ready. ${IS_MAC ? 'Restart to replace the current app.' : 'Restart NEXV Ray to install it.'}`,
+    ready: u.manual ? "Drag the selected app to Applications and choose Replace." : `Version ${esc(u.version)} is ready. ${IS_MAC && S.settings.autoUpdate ? 'Installs on quit, or restart now.' : 'Restart NEXV Ray to install it.'}`,
     installing: 'Installing…',
     error: `Update failed: ${esc(u.error)}`
   }[u.state];
@@ -480,7 +480,7 @@ function renderSettings() {
       ${IS_MAC ? selectField('glassTint', 'Glass tint', '', [['graphite','Graphite'],['ice','Ice blue'],['jade','Jade'],['violet','Violet']]) +
         selectField('glassDepth', 'Transparency', '', [['clear','Clear'],['balanced','Balanced'],['solid','Opaque']]) : ''}
       ${switchField('launchAtLogin', 'Launch at login', 'Start minimized in the notification area')}
-      ${switchField('closeToTray', 'Keep running in the notification area', 'Closing the window keeps the connection active')}
+      ${IS_MAC ? switchField('macKeepRunning', 'Keep running in the menu bar', 'When off, closing the window disconnects and quits') : switchField('closeToTray', 'Keep running in the notification area', 'Closing the window keeps the connection active')}
       ${switchField('autoUpdateSubs', 'Update subscriptions automatically', 'Refresh subscriptions older than 12 hours on launch')}
     </div>
     <h4>Advanced</h4>
@@ -493,7 +493,7 @@ function renderSettings() {
     <div class="group-card card">
       <div class="field"><div class="field-text"><b>NEXV Ray</b><small>Version ${esc(S.version)}</small></div></div>
       <div class="field" id="updateField">${updateFieldHtml()}</div>
-      ${switchField('autoUpdate', 'Download updates automatically', 'Checks GitHub and downloads new versions on launch')}
+      ${IS_MAC ? switchField('autoUpdate', 'Install updates automatically', 'Checks on launch and every six hours. Installs on quit when Applications is writable.') : switchField('autoUpdate', 'Download updates automatically', 'Checks GitHub and downloads new versions on launch')}
       <div class="field"><div class="field-text"><b>Xray-core</b><small id="coreVersion">${esc(coreVersion || 'Checking…')}</small></div></div>
     </div>`;
   bindForm(root);

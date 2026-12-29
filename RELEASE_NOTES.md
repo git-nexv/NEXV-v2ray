@@ -11,6 +11,6 @@ Closing the Mac window quits by default. Enable Keep running in the menu bar to 
 Automatic updates check on launch and every six hours. Verified updates install on a normal quit without relaunching, or immediately with Restart & Update. The app must be in a writable Applications folder.
 
 ### Installing on Mac
-Quit all older copies. Run the matching .pkg to install in Applications. For ZIP downloads, open the extracted app and choose Install in Applications if prompted. Confirm replacement of the previous copy. Profiles and settings are stored separately. This build is not notarized by Apple.
+Quit all older copies. Open the extracted app and choose Install in Applications if prompted. Confirm replacement of the previous copy. Profiles and settings are stored separately. This build is not notarized by Apple.
 
 Windows SmartScreen may warn because the installer is not code-signed: choose **More info → Run anyway**.

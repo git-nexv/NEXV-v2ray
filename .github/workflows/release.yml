@@ -50,7 +50,7 @@ jobs:
 
   mac-installer:
     needs: mac-app
-    runs-on: macos-15
+    runs-on: macos-latest
     permissions:
       contents: read
     steps:
@@ -67,13 +67,30 @@ jobs:
           path: dist/*.pkg
           if-no-files-found: error
 
-  release:
-    needs: [windows-installer, mac-installer]
+  publish-installers:
+    needs: [release, mac-installer]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
+          name: NEXV-Ray-installers
+          path: installers
+      - name: Attach Mac packages to the matching release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          gh release upload "v$version" installers/*.pkg --clobber
+
+  release:
+    needs: [windows-installer, mac-app]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: NEXV-Ray-[mW]*
           path: out
           merge-multiple: true
       - id: version

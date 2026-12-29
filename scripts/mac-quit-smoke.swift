@@ -18,7 +18,7 @@ while kill(pid, 0) == 0 && Date().timeIntervalSince(start) < 12 {
     RunLoop.current.run(until: Date().addingTimeInterval(0.1))
 }
 guard kill(pid, 0) == -1 && errno == ESRCH else { fatalError("App still running after Quit") }
-print("App exited after one native Quit in \\(Date().timeIntervalSince(start)) seconds")
+print("App exited after one native Quit in \(Date().timeIntervalSince(start)) seconds")
 RunLoop.current.run(until: Date().addingTimeInterval(2))
 guard NSRunningApplication.runningApplications(withBundleIdentifier: "ir.nexv.rayclient").isEmpty
     else { fatalError("App reopened after Quit") }

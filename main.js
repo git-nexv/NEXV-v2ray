@@ -65,14 +65,22 @@ function createWindow() {
     backgroundColor: rounded || isMac ? '#00000000' : (nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f7f7f8'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { rounded: rounded ? '1' : '0', platform: process.platform } });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: {
+    rounded: rounded ? '1' : '0', platform: process.platform,
+    dark: nativeTheme.shouldUseDarkColors ? '1' : '0',
+    tint: store.settings.glassTint, depth: store.settings.glassDepth
+  } });
   win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
   const sendMax = () => send('maximized', win.isMaximized());
   win.on('maximize', sendMax);
   win.on('unmaximize', sendMax);
   win.on('close', event => {
     if (quitting) return;
-    if ((isMac ? store.settings.macKeepRunning : store.settings.closeToTray) && tray) { event.preventDefault(); win.hide(); return; }
+    if (isMac ? store.settings.macHideOnClose : tray && store.settings.closeToTray) {
+      event.preventDefault();
+      win.hide();
+      return;
+    }
     if (isMac) {
       // Finish the window close callback before Electron starts closing windows.
       event.preventDefault();

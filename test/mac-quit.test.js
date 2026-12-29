@@ -52,8 +52,53 @@ for (const step of ['cleanup', 'applyUpdate']) {
   });
 }
 
-test('legacy tray preference does not hide the Mac window by default', () => {
+test('close keeps the app in the Dock by default', () => {
   const { DEFAULT_SETTINGS } = require('../lib/store');
   assert.equal(DEFAULT_SETTINGS.closeToTray, true);
-  assert.equal(DEFAULT_SETTINGS.macKeepRunning, false);
+  assert.equal(DEFAULT_SETTINGS.macHideOnClose, true);
+});
+
+test('Mac close hides only the window, Dock activation restores it and Quit exits', async t => {
+  const { EventEmitter } = require('node:events');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'nexv-window-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'nexv-data.json'), JSON.stringify({ settings: { macKeepRunning: false } }));
+  const main = require.resolve('../main');
+  const load = require('node:module').createRequire(main);
+  const calls = [];
+  const app = Object.assign(new EventEmitter(), {
+    requestSingleInstanceLock: () => true, whenReady: async () => {}, isReady: () => true,
+    getPath: () => dir, setAppUserModelId() {}, setAsDefaultProtocolClient() {},
+    quit: () => calls.push('quit'), exit: () => calls.push('exit'),
+    dock: { hide: () => calls.push('dock.hide') }
+  });
+  const window = Object.assign(new EventEmitter(), {
+    webContents: { setWindowOpenHandler() {}, on() {} }, loadFile() {},
+    isMinimized: () => false, show: () => calls.push('show'), focus() {},
+    hide: () => calls.push('hide')
+  });
+  const electron = {
+    app, BrowserWindow: function () { return window; },
+    ipcMain: { handle() {} }, nativeTheme: new EventEmitter(),
+    nativeImage: { createFromPath: () => ({ isEmpty: () => false, resize() {} }) },
+    Menu: { buildFromTemplate() {} },
+    Tray: class extends EventEmitter { setToolTip() {} setContextMenu() {} }
+  };
+  require('node:vm').runInNewContext(fs.readFileSync(main, 'utf8'), {
+    require: id => id === 'electron' ? electron : load(id),
+    __dirname: path.dirname(main), process: { platform: 'darwin', argv: [] },
+    setImmediate, setTimeout, clearInterval, console
+  });
+  await tick();
+  const event = { preventDefault: () => calls.push('prevent') };
+  window.emit('close', event);
+  await tick();
+  assert.deepEqual(calls, ['prevent', 'hide']);
+  app.emit('activate');
+  assert.equal(calls.at(-1), 'show');
+  app.emit('before-quit', event);
+  await tick();
+  assert.equal(calls.at(-1), 'exit');
 });

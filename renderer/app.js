@@ -152,6 +152,7 @@ function go(p) {
   $$('.page').forEach(s => s.classList.toggle('active', s.id === `page-${p}`));
   $('#pageTitle').textContent = PAGE_TITLE[p];
   renderToolbar();
+  if (S) renderCurrentPage();
   if (p === 'logs') loadLogs();
 }
 $$('#nav button').forEach(b => { b.title = b.textContent.trim(); b.onclick = () => go(b.dataset.page); });
@@ -277,6 +278,7 @@ function usageHtml(sub) {
 }
 
 function renderServers() {
+  if (page !== 'servers') return;
   const q = search.toLowerCase();
   const match = p => !q || p.name.toLowerCase().includes(q) || (p.address || '').toLowerCase().includes(q) || p.protocol.includes(q);
   const groups = [];
@@ -315,6 +317,8 @@ function renderServers() {
         { label: 'Delete All My Servers', icon: 'trash', danger: true, run: () => confirmDo(`Delete ${g.items.length} servers?`, () => api.remove(g.items.map(p => p.id))) }
       ]));
     }
+    root.append(el);
+    if (!open) continue;
     const list = el.querySelector('.list');
     if (!items.length) list.innerHTML = '<div class="row"><div class="row-text"><small>No servers in this subscription.</small></div></div>';
     for (const p of items) {
@@ -337,7 +341,6 @@ function renderServers() {
       ]);
       list.append(row);
     }
-    root.append(el);
   }
 }
 
@@ -480,7 +483,7 @@ function renderSettings() {
       ${IS_MAC ? selectField('glassTint', 'Glass tint', '', [['graphite','Graphite'],['ice','Ice blue'],['jade','Jade'],['violet','Violet']]) +
         selectField('glassDepth', 'Transparency', '', [['clear','Clear'],['balanced','Balanced'],['solid','Opaque']]) : ''}
       ${switchField('launchAtLogin', 'Launch at login', 'Start minimized in the notification area')}
-      ${IS_MAC ? switchField('macKeepRunning', 'Keep running in the menu bar', 'When off, closing the window disconnects and quits') : switchField('closeToTray', 'Keep running in the notification area', 'Closing the window keeps the connection active')}
+      ${IS_MAC ? switchField('macHideOnClose', 'Keep running in the Dock', 'Close hides only the window. Click the Dock icon to reopen. Quit disconnects and exits.') : switchField('closeToTray', 'Keep running in the notification area', 'Closing the window keeps the connection active')}
       ${switchField('autoUpdateSubs', 'Update subscriptions automatically', 'Refresh subscriptions older than 12 hours on launch')}
     </div>
     <h4>Advanced</h4>
@@ -578,12 +581,16 @@ function applyTheme() {
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
+function renderCurrentPage() {
+  if (page === 'servers') renderServers();
+  if (page === 'settings') renderSettings();
+  if (page === 'routing') renderRouting();
+}
+
 function renderAll() {
   applyTheme();
   renderHome();
-  renderServers();
-  renderSettings();
-  renderRouting();
+  renderCurrentPage();
   renderToolbar();
 }
 
@@ -612,10 +619,8 @@ document.addEventListener('keydown', e => {
   if (!typing && (e.ctrlKey || e.metaKey) && /^[1-5]$/.test(e.key)) go(['home', 'servers', 'routing', 'settings', 'logs'][Number(e.key) - 1]);
 });
 
-if (params.get('rounded') === '1') document.documentElement.classList.add('rounded');
 const IS_MAC = params.get('platform') === 'darwin';
 if (IS_MAC) {
-  document.documentElement.classList.add('mac');
   const toggle = $('#sidebarToggle');
   const compact = matchMedia('(max-width: 900px)');
   const preference = () => compact.matches ? 'sidebarCompact' : 'sidebarWide';
@@ -659,4 +664,4 @@ $('#winClose').onclick = () => api.close();
 $('.toolbar').ondblclick = e => { if (!e.target.closest('.no-drag')) $('#winMax').click(); };
 api.onMaximized(setMaximized);
 fillIcons();
-api.getState().then(state => { S = state; renderAll(); go('home'); }).catch(e => toast(e.message));
+api.getState().then(state => { S = state; renderAll(); }).catch(e => toast(e.message));

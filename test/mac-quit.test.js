@@ -1,25 +1,42 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { setImmediate: tick, setTimeout: delay } = require('node:timers/promises');
 const macQuit = require('../lib/mac-quit');
-const tick = () => new Promise(resolve => setImmediate(resolve));
 
-test('repeated quit waits for one disconnect', async () => {
+function simulate(cleanup, active = true) {
   const calls = [];
-  const quit = macQuit(async () => calls.push('disconnect'), () => calls.push('exit'));
-  const event = { preventDefault: () => calls.push('prevent') };
-  quit(event);
-  quit(event);
+  const request = macQuit({
+    needsCleanup: () => active,
+    cleanup,
+    quit: () => { calls.push('quit'); send(); },
+    exit: () => calls.push('exit'),
+    timeout: 100
+  });
+  const send = () => request({ preventDefault: () => calls.push('prevent') });
+  return { calls, send };
+}
+
+test('disconnected Dock quit continues without cancellation', async () => {
+  const { calls, send } = simulate(() => calls.push('cleanup'), false);
+  send();
   await tick();
-  assert.deepEqual(calls, ['prevent', 'prevent', 'disconnect', 'exit']);
+  assert.deepEqual(calls, []);
 });
 
-test('stalled cleanup exits once even if it later completes', async () => {
-  let resume, count = 0;
-  await new Promise(resolve => {
-    const quit = macQuit(() => new Promise(done => { resume = done; }), () => { count++; resolve(); }, 10);
-    quit({ preventDefault() {} });
-  });
+test('one cleanup for repeated requests, resumed native quit passes through', async () => {
+  const { calls, send } = simulate(() => calls.push('cleanup'));
+  send();
+  send();
+  await tick();
+  assert.deepEqual(calls, ['prevent', 'prevent', 'cleanup', 'quit']);
+});
+
+test('stalled cleanup cannot restart quit after deadline', async () => {
+  let resume;
+  const { calls, send } = simulate(() => new Promise(resolve => { resume = resolve; }));
+  send();
+  await delay(150);
   resume();
   await tick();
-  assert.equal(count, 1);
+  assert.deepEqual(calls, ['prevent', 'exit']);
 });

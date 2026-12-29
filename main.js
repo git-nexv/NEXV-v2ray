@@ -60,7 +60,7 @@ function createWindow() {
     title: APP_NAME,
     icon: asset('icon.png'),
     show: false,
-    ...(isMac ? { titleBarStyle: 'hidden', vibrancy: 'sidebar', visualEffectState: 'active' } : { frame: false, transparent: rounded }),
+    ...(isMac ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 23, y: 17 }, vibrancy: 'sidebar', visualEffectState: 'active' } : { frame: false, transparent: rounded }),
     resizable: true,
     backgroundColor: rounded || isMac ? '#00000000' : (nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#f7f7f8'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
@@ -82,6 +82,7 @@ function createWindow() {
 }
 
 function showWindow() {
+  if (quitting) return;
   if (!win) createWindow();
   if (win.isMinimized()) win.restore();
   win.show();
@@ -824,14 +825,23 @@ app.whenReady().then(async () => {
 });
 
 app.on('will-quit', () => { launchInstaller(); });
-const quitMac = require('./lib/mac-quit')(async () => {
-  clearInterval(macHotspotTimer);
-  try {
-    await disconnect(true);
-  } finally {
-    await sys.quit();
-  }
-}, () => app.exit(0));
+const quitMac = require('./lib/mac-quit')({
+  needsCleanup() {
+    const state = store.data.state;
+    return core || sys.ctrl || state.systemProxySet || state.tunActive || state.killSwitch ||
+      status.state !== 'disconnected';
+  },
+  async cleanup() {
+    clearInterval(macHotspotTimer);
+    try {
+      await disconnect(true);
+    } finally {
+      await sys.quit();
+    }
+  },
+  quit: () => app.quit(),
+  exit: () => app.exit(0)
+});
 
 app.on('before-quit', event => {
   quitting = true;

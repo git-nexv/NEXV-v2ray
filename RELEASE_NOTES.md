@@ -1,12 +1,12 @@
-# NEXV Ray 3.5.6
+# NEXV Ray 3.5.7
 
 **Downloads**
-- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.6.exe`
-- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.6-mac-arm64.zip`
-- **Mac with Intel:** `NEXV-Ray-3.5.6-mac-x64.zip`
+- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.7.exe`
+- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.7-mac-arm64.zip`
+- **Mac with Intel:** `NEXV-Ray-3.5.7-mac-x64.zip`
 
 ### What's new
-On macOS, repeated Quit requests now share a single disconnect operation. The app exits after at most eight seconds if network cleanup stalls.
+On macOS, Quit now proceeds directly when disconnected and resumes native termination after network cleanup when connected. Window controls sit inside the more rounded sidebar.
 
 ### Upgrading from a copy running outside Applications
 Quit NEXV Ray, unzip the download, drag the app into Applications and choose Replace. Launch it from Applications to enable automatic replacement.

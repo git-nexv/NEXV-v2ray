@@ -393,12 +393,15 @@ textarea { width: 100%; min-height: 150px; resize: vertical; border: 1px solid v
 .mac .content { background: transparent; }
 .mac .sidebar {
   border: 0;
-  border-radius: 13px;
+  border-radius: 21px;
   background: linear-gradient(155deg, rgb(var(--tint) / .09), transparent 55%), var(--card);
   box-shadow: var(--shadow);
   padding-inline: 8px;
 }
-.mac .sidebar-top { height: 24px; }
+.mac .sidebar-top { height: 32px; }
+@media (max-width: 900px) {
+  .mac .app { grid-template-columns: 90px minmax(0, 1fr); }
+}
 .mac .sidebar-foot { padding: 11px 12px; border-radius: 19px; background: var(--seg); box-shadow: var(--shadow); }
 .mac nav { gap: 4px; }
 .mac nav button { height: 38px; border-radius: 22px; }

@@ -859,36 +859,36 @@ app.whenReady().then(async () => {
   if (!quitting && store.settings.connectOnLaunch && store.data.selectedId) connect().catch(() => {});
 });
 
-app.on('will-quit', () => {
-  if (!isMac) return void launchInstaller();
-  if (stagedUpdate && !stagedUpdate.manual && update.state === 'ready') {
-    if (store.settings.autoUpdate) stagedUpdate.apply(false).catch(() => console.error('Update launch failed'));
-    else stagedUpdate.discard();
-    stagedUpdate = null;
-  }
-});
+app.on('will-quit', () => { if (!isMac) launchInstaller(); });
+
 const quitMac = require('./lib/mac-quit')({
-  needsCleanup() {
-    const state = store.data.state;
-    return core || sys.ctrl || state.systemProxySet || state.tunActive || state.killSwitch ||
-      status.state !== 'disconnected';
-  },
   async cleanup() {
     clearInterval(macHotspotTimer);
+    const state = store.data.state;
+    if (!core && !sys.ctrl && !state.systemProxySet && !state.tunActive &&
+        !state.killSwitch && status.state === 'disconnected') return;
     try {
       await disconnect(true);
     } finally {
       await sys.quit();
     }
   },
-  quit: () => app.quit(),
+  async applyUpdate() {
+    if (!stagedUpdate || stagedUpdate.manual || update.state !== 'ready') return;
+    if (store.settings.autoUpdate) await stagedUpdate.apply(false);
+    else stagedUpdate.discard();
+    stagedUpdate = null;
+  },
   exit: () => app.exit(0)
 });
 
 app.on('before-quit', event => {
   quitting = true;
   if (isMac) {
-    if (sys) quitMac(event);
+    if (sys) {
+      quitMac(event);
+      win?.hide();
+    }
     return;
   }
   if (core || store?.data.state.systemProxySet || store?.data.state.tunActive || store?.data.state.killSwitch || sys?.ctrl || hotspotInfo?.state === 'On') {

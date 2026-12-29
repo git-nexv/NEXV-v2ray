@@ -61,6 +61,13 @@ jobs:
           path: dist
       - name: Validate updater and build non-relocatable installers
         run: node scripts/mac-installer.js
+      - name: Install native package and check macOS Quit
+        timeout-minutes: 4
+        run: |
+          arch=$(uname -m)
+          if [ "$arch" = x86_64 ]; then arch=x64; fi
+          sudo /usr/sbin/installer -pkg dist/*-mac-"$arch".pkg -target /
+          swift scripts/mac-quit-smoke.swift
       - uses: actions/upload-artifact@v4
         with:
           name: NEXV-Ray-installers

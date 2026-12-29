@@ -3,51 +3,54 @@ const assert = require('node:assert/strict');
 const { setImmediate: tick, setTimeout: delay } = require('node:timers/promises');
 const macQuit = require('../lib/mac-quit');
 
-function simulate(cleanup, active = true) {
+function simulate(overrides = {}) {
   const calls = [];
   const request = macQuit({
-    needsCleanup: () => active,
-    cleanup,
-    quit: () => { calls.push('quit'); send(); },
+    cleanup: () => calls.push('cleanup'),
+    applyUpdate: () => calls.push('update'),
     exit: () => calls.push('exit'),
-    timeout: 100
+    timeout: 100,
+    ...overrides
   });
   const send = () => request({ preventDefault: () => calls.push('prevent') });
   return { calls, send };
 }
 
-test('disconnected Dock quit continues without cancellation', async () => {
-  const { calls, send } = simulate(() => calls.push('cleanup'), false);
-  send();
-  await tick();
-  assert.deepEqual(calls, []);
-});
-
-test('one cleanup for repeated requests, resumed native quit passes through', async () => {
-  const { calls, send } = simulate(() => calls.push('cleanup'));
+test('Dock quit finishes updates before direct exit, even with repeated clicks', async () => {
+  const { calls, send } = simulate();
   send();
   send();
   await tick();
-  assert.deepEqual(calls, ['prevent', 'prevent', 'cleanup', 'quit']);
+  assert.deepEqual(calls, ['prevent', 'prevent', 'cleanup', 'update', 'exit']);
 });
 
-test('stalled cleanup cannot restart quit after deadline', async () => {
-  let resume;
-  const { calls, send } = simulate(() => new Promise(resolve => { resume = resolve; }));
+test('idle quit exits on the next turn', async () => {
+  const { calls, send } = simulate({ cleanup() {}, applyUpdate() {} });
   send();
-  await delay(150);
-  resume();
   await tick();
   assert.deepEqual(calls, ['prevent', 'exit']);
 });
 
-test('idle quit has a deadline if native termination stalls', async () => {
-  const { calls, send } = simulate(() => calls.push('cleanup'), false);
+test('failed cleanup and update cannot prevent exit', async () => {
+  const fail = async () => { throw Error('failed'); };
+  const { calls, send } = simulate({ cleanup: fail, applyUpdate: fail });
   send();
-  send();
-  await delay(150);
-  assert.deepEqual(calls, ['exit']);
+  await tick();
+  assert.deepEqual(calls, ['prevent', 'exit']);
 });
+
+for (const step of ['cleanup', 'applyUpdate']) {
+  test('deadline exits once during stalled ' + step, async () => {
+    let resume;
+    const { calls, send } = simulate({ [step]: () => new Promise(resolve => { resume = resolve; }) });
+    send();
+    await tick();
+    await delay(150);
+    resume();
+    await tick();
+    assert.deepEqual(calls, step === 'cleanup' ? ['prevent', 'exit'] : ['prevent', 'cleanup', 'exit']);
+  });
+}
 
 test('legacy tray preference does not hide the Mac window by default', () => {
   const { DEFAULT_SETTINGS } = require('../lib/store');

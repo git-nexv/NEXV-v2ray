@@ -48,8 +48,27 @@ jobs:
           path: dist/NEXV-Ray-*-mac-*.zip
           if-no-files-found: error
 
+  mac-installer:
+    needs: mac-app
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: NEXV-Ray-macOS
+          path: dist
+      - name: Validate updater and build non-relocatable installers
+        run: node scripts/mac-installer.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXV-Ray-installers
+          path: dist/*.pkg
+          if-no-files-found: error
+
   release:
-    needs: [windows-installer, mac-app]
+    needs: [windows-installer, mac-installer]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

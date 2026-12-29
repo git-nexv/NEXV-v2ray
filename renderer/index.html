@@ -9,18 +9,18 @@
 </head>
 <body>
 <div class="app">
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="drag sidebar-top"></div>
     <div class="brand">
       <img src="../assets/icon.png" alt="" class="brand-icon">
       <div><b>NEXV Ray</b><small id="brandStatus">Not connected</small></div>
     </div>
     <nav id="nav">
-      <button data-page="home" class="active"><span data-icon="home"></span>Home</button>
-      <button data-page="servers"><span data-icon="servers"></span>Servers<em id="navCount"></em></button>
-      <button data-page="routing"><span data-icon="routing"></span>Routing</button>
-      <button data-page="settings"><span data-icon="settings"></span>Settings</button>
-      <button data-page="logs"><span data-icon="logs"></span>Logs</button>
+      <button data-page="home" class="active"><span data-icon="home"></span><span class="nav-label">Home</span></button>
+      <button data-page="servers"><span data-icon="servers"></span><span class="nav-label">Servers</span><em id="navCount"></em></button>
+      <button data-page="routing"><span data-icon="routing"></span><span class="nav-label">Routing</span></button>
+      <button data-page="settings"><span data-icon="settings"></span><span class="nav-label">Settings</span></button>
+      <button data-page="logs"><span data-icon="logs"></span><span class="nav-label">Logs</span></button>
     </nav>
     <div class="sidebar-foot">
       <div class="mini-status" id="miniStatus"><i></i><span id="miniStatusText">Disconnected</span></div>
@@ -30,6 +30,13 @@
 
   <main class="content">
     <header class="toolbar drag">
+      <button id="sidebarToggle" class="no-drag" aria-controls="sidebar" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="4"/>
+          <path d="M9 4v16"/>
+          <path class="direction" d="m16 9-3 3 3 3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
       <h1 id="pageTitle">Home</h1>
       <div class="toolbar-actions no-drag" id="toolbarActions"></div>
       <div class="win-controls no-drag">

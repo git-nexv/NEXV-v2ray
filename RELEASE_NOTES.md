@@ -1,11 +1,13 @@
-# NEXV Ray 3.5.7
+# NEXV Ray 3.5.8
 
 **Downloads**
-- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.7.exe`
-- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.7-mac-arm64.zip`
-- **Mac with Intel:** `NEXV-Ray-3.5.7-mac-x64.zip`
+- **Windows 10/11 (64-bit):** `NEXV-Ray-Setup-3.5.8.exe`
+- **Mac with Apple silicon (M1–M4):** `NEXV-Ray-3.5.8-mac-arm64.zip`
+- **Mac with Intel:** `NEXV-Ray-3.5.8-mac-x64.zip`
 
 ### What's new
+Use the sidebar button in the Mac toolbar to switch between labels and icons. Narrow and wide windows remember separate preferences. The animation respects Reduce Motion.
+
 On macOS, Quit now proceeds directly when disconnected and resumes native termination after network cleanup when connected. Window controls sit inside the more rounded sidebar.
 
 ### Upgrading from a copy running outside Applications

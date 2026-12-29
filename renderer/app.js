@@ -616,6 +616,29 @@ if (params.get('rounded') === '1') document.documentElement.classList.add('round
 const IS_MAC = params.get('platform') === 'darwin';
 if (IS_MAC) {
   document.documentElement.classList.add('mac');
+  const toggle = $('#sidebarToggle');
+  const compact = matchMedia('(max-width: 900px)');
+  const preference = () => compact.matches ? 'sidebarCompact' : 'sidebarWide';
+  function setSidebar(expanded) {
+    $('.app').classList.toggle('collapsed', !expanded);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.title = expanded ? 'Collapse sidebar' : 'Expand sidebar';
+    toggle.setAttribute('aria-label', toggle.title);
+  }
+  function restoreSidebar() {
+    const saved = localStorage.getItem(preference());
+    setSidebar(saved === null ? !compact.matches : saved === 'true');
+  }
+  toggle.hidden = false;
+  toggle.onclick = () => {
+    const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+    setSidebar(expanded);
+    localStorage.setItem(preference(), String(expanded));
+  };
+  compact.addEventListener('change', restoreSidebar);
+  restoreSidebar();
+  requestAnimationFrame(() => $('.app').classList.add('sidebar-ready'));
+
   const lens = $('#power');
   lens.addEventListener('pointermove', e => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
